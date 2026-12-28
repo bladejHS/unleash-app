@@ -1,0 +1,166 @@
+import './styles.css';
+import { refresh } from './logic/bookstore.ts';
+import { blockOf } from './logic/plan.ts';
+import { sessionFor } from './logic/session.ts';
+import { isKey } from './logic/time.ts';
+import { render, setPainter, state, today, toast as say } from './ui/core.ts';
+import { el, esc, fold, glide, haptic, patch, still } from './ui/dom.ts';
+import { fightActs, fightHtml } from './ui/fight.ts';
+import { ICON } from './ui/icons.ts';
+import { BOOK_URL, liftActs, liftInputs, startLift } from './ui/lift.ts';
+import { linkActs, linkForms, linkInit } from './ui/link.ts';
+import { mindActs, mindForms, mindHtml, mindInputs } from './ui/mindpage.ts';
+import { isPlaying, paintPlayer, play, playerActs, playerChanges, playerInputs } from './ui/player.ts';
+import { progressActs, progressForms, progressHtml } from './ui/progresspage.ts';
+import { importBackup, settingActs, settingChanges, settingForms, settingsHtml } from './ui/settings.ts';
+import { closeSheet, isOpen, paintSheet } from './ui/sheet.ts';
+import { isStart, startActs, startForms, startHtml } from './ui/start.ts';
+import { todayActs, todayChanges, todayHtml, walkActs, walkSheet } from './ui/today.ts';
+import { weekActs, weekHtml } from './ui/week.ts';
+
+const app = el('app'), nav = el('nav'), toastBox = el('toast');
+
+// ---- the pages, in the order of the bar; a page further right comes in from the right
+interface Page { title: string; icon: string; html: () => string }
+const PAGES: Record<string, Page> = {
+  azi: { title: 'Azi', icon: ICON.today, html: todayHtml },
+  plan: { title: 'Plan', icon: ICON.plan, html: weekHtml },
+  lupte: { title: 'Lupte', icon: ICON.fight, html: fightHtml },
+  minte: { title: 'Minte', icon: ICON.mind, html: mindHtml },
+  progres: { title: 'Progres', icon: ICON.progress, html: progressHtml },
+  setari: { title: 'Setări', icon: ICON.gear, html: () => settingsHtml(__BUILD__) },
+};
+const ORDER = ['start', 'azi', 'plan', 'lupte', 'minte', 'progres', 'setari'];
+const TABS = ['azi', 'plan', 'lupte', 'minte', 'progres'];
+const route = (): string => { const name = location.hash.slice(2).split('/')[0] ?? ''; return isStart() ? 'start' : name in PAGES ? name : 'azi'; };
+
+let shown = '';
+function paint(): void {
+  const name = route(), main = app.querySelector<HTMLElement>('main:not(.leave)'), first = !shown, was = shown;
+  shown = name;
+  const html = name === 'start' ? startHtml() : PAGES[name]?.html() ?? '';
+  if (main && was === name) glide(main, () => patch(main, html));
+  else {
+    const next = document.createElement('main');
+    next.className = first ? '' : `arrive ${ORDER.indexOf(name) >= ORDER.indexOf(was) ? 'in' : 'out'}`;
+    next.tabIndex = -1; next.innerHTML = html;
+    if (main) { main.className = 'leave'; main.style.top = `${-scrollY}px`; window.setTimeout(() => main.remove(), still() ? 0 : 180); }
+    app.append(next); scrollTo(0, 0);
+    document.body.dataset['page'] = name;
+    const title = PAGES[name]?.title;
+    document.title = title && name !== 'azi' ? `${title} · UNLEASH` : 'UNLEASH';
+    if (!first) next.focus({ preventScroll: true });
+  }
+  bar();
+  if (isOpen()) paintSheet();
+  if (isPlaying()) paintPlayer();
+}
+
+function bar(): void {
+  if (!nav.childElementCount) nav.innerHTML = TABS.map((n) => `<a href="#/${n}" data-page="${n}">${PAGES[n]?.icon ?? ''}<span>${PAGES[n]?.title ?? ''}</span></a>`).join('');
+  for (const x of nav.querySelectorAll<HTMLElement>('[data-page]')) {
+    const on = x.dataset['page'] === shown;
+    x.classList.toggle('on', on);
+    if (on) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
+  }
+  const away = shown === 'start';
+  nav.classList.toggle('hidden', away);
+  nav.inert = away || isOpen() || isPlaying();
+}
+
+// ---- the line that tells what was done, and takes it back
+let toastTimer = 0;
+function toast(text: string, undo: (() => void) | null): void {
+  const quiet = () => toastBox.classList.remove('on');
+  if (!text) { quiet(); return; }
+  toastBox.innerHTML = `<span>${esc(text)}</span>${undo ? '<button>Înapoi</button>' : ''}`;
+  toastBox.querySelector('button')?.addEventListener('click', () => { haptic(); undo?.(); quiet(); });
+  toastBox.classList.add('on'); window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(quiet, undo ? 5200 : 3400);
+}
+
+// ---- what a tap does
+type Act = (d: DOMStringMap) => void;
+const ACTS: Record<string, Act> = {
+  ...todayActs, ...walkActs, ...weekActs, ...fightActs, ...mindActs, ...progressActs, ...settingActs, ...startActs, ...playerActs, ...liftActs, ...linkActs,
+  close() { closeSheet(); bar(); },
+  start(d) {
+    const day = isKey(d['day']) ? d['day'] : today(), b = blockOf(state, day, d['id'] ?? '');
+    if (!b) return;
+    if (b.kind === 'walk') { walkSheet(b); return; }
+    if (b.kind === 'lift') { startLift(b, day); return; }
+    closeSheet();
+    play(sessionFor(state, today(), b));
+  },
+};
+
+document.addEventListener('click', (ev) => {
+  const t = ev.target;
+  if (!(t instanceof Element)) return;
+  const head = t.closest('summary');
+  if (head?.parentElement instanceof HTMLDetailsElement) { ev.preventDefault(); fold(head.parentElement); return; }
+  const node = t.closest<HTMLElement>('[data-act]');
+  if (!node) {
+    // the tab of the page already open leads back to its top
+    const link = t.closest('a[href^="#/"]');
+    if (link && link.getAttribute('href') === `#/${shown}`) { ev.preventDefault(); scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' }); }
+    return;
+  }
+  if (node instanceof HTMLButtonElement && node.disabled) return;
+  const wasStart = isStart();
+  ACTS[node.dataset['act'] ?? '']?.(node.dataset);
+  if (wasStart && !isStart()) keepData();
+});
+
+// ---- what is typed and brought from a file
+const CHANGES: Record<string, (value: string) => void> = { ...todayChanges, ...playerChanges, ...settingChanges };
+const INPUTS: Record<string, (value: string) => void> = { ...mindInputs, ...playerInputs, ...liftInputs };
+const FORMS: Record<string, (form: HTMLFormElement) => void> = { ...mindForms, ...progressForms, ...settingForms, ...startForms, ...linkForms };
+const FILES: Record<string, (file: File) => Promise<void>> = { backup: importBackup };
+document.addEventListener('change', (ev) => {
+  const x = ev.target;
+  if (x instanceof HTMLInputElement && x.dataset['file']) { const file = x.files?.[0]; if (file) void FILES[x.dataset['file']]?.(file).finally(() => { x.value = ''; }); return; }
+  if ((x instanceof HTMLInputElement || x instanceof HTMLTextAreaElement || x instanceof HTMLSelectElement) && x.dataset['change']) CHANGES[x.dataset['change']]?.(x.value);
+});
+document.addEventListener('input', (ev) => { const x = ev.target; if (x instanceof HTMLInputElement || x instanceof HTMLTextAreaElement) INPUTS[x.dataset['input'] ?? '']?.(x.value); });
+document.addEventListener('submit', (ev) => { ev.preventDefault(); const form = ev.target; if (form instanceof HTMLFormElement) FORMS[form.dataset['form'] ?? '']?.(form); });
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && isOpen()) { closeSheet(); bar(); }
+  if (ev.key === 'Enter' && ev.target instanceof HTMLInputElement && !ev.target.form) ev.target.blur();
+});
+
+// ---- a new day while the app stays open
+let day = today();
+window.setInterval(() => { if (today() !== day) { day = today(); render(); } }, 20000);
+addEventListener('hashchange', () => { haptic(); if (isOpen()) closeSheet(); render(); });
+addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 24), { passive: true });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && today() !== day) { day = today(); render(); } });
+
+/** The marks live only here: the browser is asked not to clear them when space runs low. */
+function keepData(): void { if ('storage' in navigator) void navigator.storage.persist().catch(() => false); }
+
+setPainter(paint, toast, () => say('Nu mai e loc pe telefon. Fă o copie din Setări.'));
+render();
+if (state.born) keepData();
+linkInit();
+// a corrected pack published since the last visit, opened with the code already typed
+void refresh(BOOK_URL).then((pack) => { if (pack) render(); });
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  const worker = navigator.serviceWorker, had = worker.controller !== null;
+  worker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => { /* private window: only the use without a connection is lost */ });
+  // An app on the home screen is resumed from memory, not launched again: it asks for a new version each time it
+  // comes back, and takes it when nothing is in progress.
+  const busy = () => isPlaying() || isOpen() || isStart() || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName ?? '');
+  let waiting = false;
+  const renew = () => { waiting = busy(); if (!waiting) location.reload(); };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (waiting) renew(); else void worker.getRegistration().then((r) => r?.update()).catch(() => { /* no connection: next time */ });
+  });
+  const isNewest = async (): Promise<boolean> => {
+    const age = (name: string) => Number(name.split('-')[1]), [newest] = (await caches.keys()).filter((k) => k.startsWith('unleash-')).sort((a, b) => age(b) - age(a));
+    return newest !== undefined && (await (await caches.open(newest)).match(import.meta.url)) !== undefined;
+  };
+  worker.addEventListener('controllerchange', () => { if (had) void isNewest().catch(() => false).then((same) => { if (!same) renew(); }); });
+}

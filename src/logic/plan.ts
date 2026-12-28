@@ -1,0 +1,258 @@
+/* The week of the book (page 15), Monday to Sunday, with its blocks and the tips next to them (page 16), in
+   kickboxing instead of boxing. The Push, Pull and Leg days lift with weights, from the Push/Pull/Legs programs of
+   "The Muscle Ladder" (2026-12-28, the athlete's choice). Two rules of the athlete change the book where it would
+   hurt: no landings from 120 kg up or while a knee hurts, and Sunday's jog grows from run/walk steps. All of it is
+   decided here, from the data, and each change says why. */
+import type { Focus } from './combos.ts';
+import type { WorkoutId } from './exercises.ts';
+import { kmhText, legsDose, mondayPrep, pieceSec, sundayRun, WALK_KMH, type Sunday } from './prep.ts';
+import type { RoutineId } from './routines.ts';
+import { addDays, daysBetween, weekday, type DayKey } from './time.ts';
+import type { Entry, Split, State } from './types.ts';
+
+/** Landings come back under this weight (the athlete's own rule). */
+export const LAND_MAX_KG = 120;
+/** A knee note this high, in the last 7 days, holds the landings and the kicks. */
+export const KNEE_SORE = 5;
+
+export type Mode = 'shadow' | 'bag' | 'feet' | 'rope' | 'react' | 'free';
+
+interface BlockBase {
+  id: string;
+  /** English, like the book. */
+  title: string;
+  dose: string;
+  /** Minutes it takes. */
+  min: number;
+  /** What the book asks for, in Romanian. */
+  book: string;
+  /** Why it differs from the book, when it does. */
+  swap?: string;
+}
+export type Block = BlockBase & (
+  | { kind: 'rounds'; rounds: number; work: number; rest: number; focus: Focus | null; mode: Mode }
+  | { kind: 'workout'; workout: WorkoutId }
+  | { kind: 'lift'; split: Split; variant: 0 | 1; program: number }
+  | { kind: 'prep'; mode: 'test' | 'chain' | 'doses' }
+  | { kind: 'pace'; legs: number[]; rest: number; per1k: number | null; easy: number | null; test: boolean; bike: boolean; warm: number }
+  | { kind: 'routine'; routine: RoutineId }
+  | { kind: 'walk'; steps: number }
+  | { kind: 'shower'; cycles: number }
+  | { kind: 'meditation'; sec: number }
+  | { kind: 'breath'; sec: number }
+  | { kind: 'intervals'; sets: number; work: number; rest: number; move: string; how: string }
+  | { kind: 'run'; sec: number }
+);
+
+export interface PlanDay {
+  idx: number;
+  title: string;
+  muscles: string;
+  tips: string[];
+  blocks: Block[];
+}
+
+// ---- the knee
+/** The newest knee note of the last 7 days. */
+export function kneeNote(log: Entry[], day: DayKey): Entry | undefined {
+  const from = addDays(day, -6);
+  let best: Entry | undefined;
+  for (const e of log) if (e.knee !== undefined && e.day >= from && e.day <= day && (!best || e.at > best.at)) best = e;
+  return best;
+}
+export const kneeSore = (log: Entry[], day: DayKey): boolean => (kneeNote(log, day)?.knee ?? 0) >= KNEE_SORE;
+
+/** Whether today has landings, and why. */
+export function jumpsGate(s: State, day: DayKey): { ok: boolean; why: string } {
+  if (s.settings.jumps === 'on') return { ok: true, why: 'Ai ales în Setări să ai săriturile din carte.' };
+  if (s.settings.jumps === 'off') return { ok: false, why: 'Ai ales în Setări să nu ai sărituri.' };
+  const kg = s.profile.weightKg;
+  if (kg === null) return { ok: false, why: 'Nu știu încă cât cântărești, iar fără greutate nu risc aterizările. Scrie-o în Setări.' };
+  if (kg >= LAND_MAX_KG) return { ok: false, why: `La ${fmtKg(kg)} kg aterizările încarcă genunchii. Săriturile din carte revin sub ${LAND_MAX_KG} kg.` };
+  if (kneeSore(s.log, day)) return { ok: false, why: 'Genunchiul a durut în ultimele 7 zile: aterizările așteaptă o notă mai bună.' };
+  return { ok: true, why: `Ești sub ${LAND_MAX_KG} kg și genunchiul e liniștit: săriturile din carte.` };
+}
+const fmtKg = (kg: number) => kg.toLocaleString('ro-RO', { maximumFractionDigits: 1 });
+
+// ---- Sunday's jog
+/** Run/walk steps over the same 20 minutes, the last one running all of it. */
+export const RUN_STEPS: Array<{ run: number; walk: number }> = [
+  { run: 60, walk: 120 }, { run: 90, walk: 90 }, { run: 120, walk: 60 }, { run: 180, walk: 60 },
+  { run: 300, walk: 60 }, { run: 480, walk: 60 }, { run: 1200, walk: 0 },
+];
+export const RUN_SEC = 1200;
+export const runStageOf = (s: State): number => (s.settings.run === 'steady' ? RUN_STEPS.length - 1 : Math.min(RUN_STEPS.length - 1, Math.max(0, s.runStage)));
+/** The 20 minutes (or another length) cut into running and walking. */
+export function runSegments(stage: number, total = RUN_SEC): Array<{ kind: 'run' | 'walk'; sec: number }> {
+  const step = RUN_STEPS[Math.min(RUN_STEPS.length - 1, Math.max(0, stage))] ?? { run: total, walk: 0 };
+  const out: Array<{ kind: 'run' | 'walk'; sec: number }> = [];
+  let left = total;
+  while (left > 0) {
+    const run = Math.min(step.run, left);
+    out.push({ kind: 'run', sec: run });
+    left -= run;
+    if (left <= 0 || !step.walk) continue;
+    const walk = Math.min(step.walk, left);
+    out.push({ kind: 'walk', sec: walk });
+    left -= walk;
+  }
+  return out;
+}
+/** After a jog: one step up when it was comfortable and the knee quiet, one down when either complained. */
+export function nextRunStage(stage: number, rpe: number, knee: number): number {
+  if (knee >= KNEE_SORE || rpe >= 9) return Math.max(0, stage - 1);
+  if (rpe <= 7 && knee <= 2) return Math.min(RUN_STEPS.length - 1, stage + 1);
+  return stage;
+}
+/** How a step cuts the minutes: "2 min alergare, 1 min mers". */
+export function runSplit(stage: number): string {
+  const step = RUN_STEPS[stage];
+  if (!step || !step.walk) return 'alergare continuă';
+  return `${spokenShort(step.run)} alergare, ${spokenShort(step.walk)} mers`;
+}
+export const runDose = (stage: number): string => (RUN_STEPS[stage]?.walk ? `20 min: ${runSplit(stage)}` : '20 min alergare ușoară');
+const spokenShort = (sec: number) => (sec % 60 ? `${sec} s` : `${sec / 60} min`);
+
+// ---- the lifting days
+export const SPLITS: Split[] = ['push', 'pull', 'legs'];
+export const SPLIT_NAMES: Record<Split, string> = { push: 'Push', pull: 'Pull', legs: 'Legs' };
+/** The book's two days of each kind: #1 leans on strength, #2 on muscle. */
+export const VARIANT_FOCUS = ['Strength Focus', 'Hypertrophy Focus'];
+/** Program 20 is the one for little time and every level: the book's lifting days here sit next to kickboxing. */
+export const AUTO_PROGRAM = 20;
+export const programOf = (s: State): number => (s.settings.ppl === 'auto' ? AUTO_PROGRAM : Number(s.settings.ppl));
+const PROGRAM_MIN: Record<number, { dose: string; min: number }> = { 18: { dose: '60–90 min', min: 70 }, 19: { dose: '60–90 min', min: 75 }, 20: { dose: '45–60 min', min: 50 } };
+/** The day of the program's table: Push #1, Pull #1, Legs #1, Push #2, Pull #2, Legs #2. */
+export const bookDayOf = (split: Split, variant: 0 | 1): number => variant * 3 + SPLITS.indexOf(split);
+
+/** Which of the two days of a kind is next: the other one than last time, so a missed week does not skip one. A day
+ *  already trained keeps what was done on it. */
+export function liftVariant(log: Entry[], day: DayKey, split: Split): 0 | 1 {
+  const at = SPLITS.indexOf(split);
+  let last: Entry | undefined;
+  for (const e of log) {
+    if (e.kind !== 'lift' || e.bookDay === undefined || e.bookDay % 3 !== at || e.day > day) continue;
+    if (!last || e.day > last.day || (e.day === last.day && e.at > last.at)) last = e;
+  }
+  if (!last || last.bookDay === undefined) return 0;
+  const was: 0 | 1 = last.bookDay >= 3 ? 1 : 0;
+  if (last.day === day) return was;
+  return was === 0 ? 1 : 0;
+}
+
+function liftBlock(s: State, day: DayKey, id: string, split: Split, book: string): Block {
+  const variant = liftVariant(s.log, day, split), program = programOf(s), time = PROGRAM_MIN[program] ?? { dose: '45–60 min', min: 50 };
+  return {
+    id, title: `${SPLIT_NAMES[split]} #${variant + 1}`, dose: time.dose, min: time.min, book, kind: 'lift', split, variant, program,
+    swap: `Ziua de ${SPLIT_NAMES[split]} din programul ${program} al lui Jeff Nippard („The Muscle Ladder”), cu kilogramele notate la fiecare serie. Alternează: #1 cu accent pe forță, #2 pe masă musculară.`,
+  };
+}
+
+// ---- the kilometre, from the second block
+/** Ten minutes of easy running before the pieces, at the run/walk step reached. */
+export const WARM_SEC = 600;
+function paceBlock(s: State, day: DayKey, run: Extract<Sunday, { base: false }>, stage: number): Block {
+  const { test, legs, rest, per1k, easy, why } = run;
+  const bike = kneeSore(s.log, day), work = legs.reduce((t, m) => t + (per1k ? pieceSec(per1k, m) : Math.round(m * 0.33)), 0);
+  const min = Math.round((WARM_SEC + 60 + work + rest * Math.max(0, legs.length - 1) + 180) / 60);
+  const title = bike ? (test ? 'AirBike Interval Test' : 'AirBike Intervals') : test ? '1 km Test' : '1 km Intervals';
+  const dose = bike ? (test ? '4 min tare' : `${legs.length} bucăți`) : test ? '1000 m contra timp' : legsDose(legs, per1k);
+  const swap = bike
+    ? `Genunchiul a durut în ultimele 7 zile: ${test ? 'patru minute tare' : 'aceleași bucăți'} pe AirBike sau pe rower, fără impact.`
+    : `${why} Înainte: 10 minute de alergare ușoară${easy ? ` la ${kmhText(easy)}` : ''} și mers la ${kmhText(WALK_KMH)}, cu banda la 1% înclinare.`;
+  return { id: 'sun-jog', title, dose, min, book: '20 min jogging', swap, kind: 'pace', legs, rest, per1k, easy, test, bike, warm: stage };
+}
+
+// ---- the days
+const roundsMin = (rounds: number, work: number, rest: number) => Math.round((rounds * work + (rounds - 1) * rest) / 60);
+
+export const DAY_TITLES = ['Combat Training', 'Push Training', 'Off Day', 'Combat Training II', 'Pull Training', 'Mobility & Meditation Day', 'Leg Day'];
+
+export function planFor(s: State, day: DayKey): PlanDay {
+  const idx = weekday(day), rest = s.settings.restSec;
+  const rounds = (id: string, title: string, n: number, work: number, pause: number, focus: Focus | null, mode: Mode, book: string, swap?: string): Block => ({
+    id, title, dose: `${n} × ${work / 60} min`, min: roundsMin(n, work, pause), book, kind: 'rounds', rounds: n, work, rest: pause, focus, mode, ...(swap ? { swap } : {}),
+  });
+  switch (idx) {
+    case 0: {
+      const prep = mondayPrep(s, day);
+      return {
+        idx, title: DAY_TITLES[0] ?? '', muscles: '', tips: ['Accent pe jab și pe jocul de picioare', 'Genuflexiuni, abdomene, flotări și tracțiuni', 'Mișcare și lovituri'],
+        blocks: [
+          rounds('mon-shadow', 'Shadow Kickboxing', 5, 180, rest, 'jab', 'shadow', '5 × 3 min shadow boxing'),
+          prep.test
+            ? { id: 'mon-bw', title: 'Max Test', dose: 'squats, sit-ups, push-ups, pull-ups', min: 16, book: '10 min bodyweight workout: genuflexiuni, flotări, tracțiuni', kind: 'prep', mode: 'test', swap: `${prep.why} Două minute la fiecare, tracțiunile fără să lași bara.` }
+            : { id: 'mon-bw', title: 'Bodyweight Chain', dose: `${Math.round(prep.share * 100)}% din maxim · ${prep.pause} s pauză`, min: 10, book: '10 min bodyweight workout: genuflexiuni, flotări, tracțiuni', kind: 'prep', mode: 'chain', swap: prep.why },
+          rounds('mon-bag', 'Heavy Bag', 5, 180, rest, 'move', 'bag', '5 × 3 min heavy bag training'),
+        ],
+      };
+    }
+    case 1: return {
+      idx, title: DAY_TITLES[1] ?? '', muscles: 'piept, umeri, triceps', tips: ['Încălzirea umerilor', 'Push din „The Muscle Ladder”, cu kilograme', 'Mișcări lente și curate'],
+      blocks: [
+        { id: 'tue-stretch', title: 'Full Body Stretching', dose: '15 min', min: 15, book: '15 min full body stretching, cu încălzirea umerilor', kind: 'routine', routine: 'stretch-push' },
+        liftBlock(s, day, 'tue-push', 'push', '60 min calisthenics: flotări (variante) și dips'),
+        rounds('tue-easy', 'Easy Shadow Kickboxing', 3, 180, 30, 'slow', 'shadow', '10 min easy shadow boxing'),
+      ],
+    };
+    case 2: return {
+      idx, title: DAY_TITLES[2] ?? '', muscles: '', tips: ['Mers prin natură', '1 minut rece, 1 minut cald', 'Un loc liniștit pentru meditație'],
+      blocks: [
+        { id: 'wed-walk', title: 'Walk', dose: '10.000 de pași', min: 80, book: 'o plimbare de 10.000 de pași', kind: 'walk', steps: 10000 },
+        { id: 'wed-shower', title: 'Cold & Warm Shower', dose: '3 × (1 min rece, 1 min cald)', min: 6, book: 'dușuri reci și calde, câte 1 minut', kind: 'shower', cycles: 3 },
+        { id: 'wed-medit', title: 'Meditation', dose: '10 min', min: 10, book: 'meditație, într-un loc liniștit', kind: 'meditation', sec: 600 },
+      ],
+    };
+    case 3: {
+      const gate = jumpsGate(s, day);
+      return {
+        idx, title: DAY_TITLES[3] ?? '', muscles: '', tips: ['Joc de picioare ușor', 'Accent pe combinații', 'Schimbări de unghi și putere'],
+        blocks: [
+          gate.ok
+            ? rounds('thu-rope', 'Jump Rope', 5, 180, 60, null, 'rope', '5 × 3 min jumping rope')
+            : rounds('thu-rope', 'Footwork Rounds', 5, 180, 60, null, 'feet', '5 × 3 min jumping rope', `În loc de coardă, pași de luptă pe sol, fără aterizări. ${gate.why}`),
+          rounds('thu-shadow', 'Shadow Kickboxing', 3, 180, rest, 'combo', 'shadow', '3 × 3 min shadow boxing'),
+          rounds('thu-bag', 'Heavy Bag', 10, 180, rest, 'power', 'bag', '10 × 3 min heavy bag training'),
+        ],
+      };
+    }
+    case 4: return {
+      idx, title: DAY_TITLES[4] ?? '', muscles: 'spate, biceps, umeri posteriori', tips: ['Încălzirea umerilor', 'Pull din „The Muscle Ladder”, cu kilograme', 'Lucru pe distanță'],
+      blocks: [
+        { id: 'fri-stretch', title: 'Full Body Stretching', dose: '15 min', min: 15, book: '15 min full body stretching, cu încălzirea umerilor', kind: 'routine', routine: 'stretch-pull' },
+        liftBlock(s, day, 'fri-pull', 'pull', '60 min calisthenics: tracțiuni (variante)'),
+        rounds('fri-easy', 'Easy Shadow Kickboxing', 3, 180, 30, 'distance', 'shadow', '10 min easy shadow boxing'),
+      ],
+    };
+    case 5: return {
+      idx, title: DAY_TITLES[5] ?? '', muscles: '', tips: ['Întinderi: picioare, șolduri, partea de sus', 'Respirația 4-7-8'],
+      blocks: [
+        { id: 'sat-mob', title: 'Mobility Training', dose: '30 min', min: 30, book: '30 min mobility training', kind: 'routine', routine: 'mobility' },
+        { id: 'sat-doses', title: 'Small Doses', dose: 'push-ups, sit-ups, squats, pull-ups', min: 8, book: '', kind: 'prep', mode: 'doses', swap: 'Adăugat pentru repetări: câteva serii departe de epuizare. Exersezi mișcarea fără să te obosească.' },
+        { id: 'sat-medit', title: 'Meditation', dose: '10 min', min: 10, book: '10 min meditație', kind: 'meditation', sec: 600 },
+        { id: 'sat-breath', title: 'Breathing: 4-7-8', dose: '10 min', min: 10, book: '10 min exerciții de respirație, metoda 4-7-8', kind: 'breath', sec: 600 },
+      ],
+    };
+    default: {
+      const stage = runStageOf(s), steady = stage === RUN_STEPS.length - 1, run = sundayRun(s, day);
+      const jog: Block = run.base
+        ? {
+          id: 'sun-jog', title: steady ? 'Jogging' : 'Run / Walk', dose: steady ? '20 min' : runDose(stage), min: 20, book: '20 min jogging', kind: 'run', sec: RUN_SEC,
+          ...(steady ? {} : { swap: `Cele 20 de minute cresc din pași de alergare și mers: pasul ${stage + 1} din ${RUN_STEPS.length}. Urci un pas când a fost ușor și genunchiul a tăcut. Din blocul 2 vin intervalele pentru 1 km.` }),
+        }
+        : paceBlock(s, day, run, stage);
+      return {
+        idx, title: DAY_TITLES[6] ?? '', muscles: 'picioare', tips: ['Începi încet, respiri calm', run.base ? 'Crești viteza încet și constant' : 'Același ritm la fiecare bucată', 'Legs din „The Muscle Ladder”, cu kilograme'],
+        blocks: [jog, liftBlock(s, day, 'sun-legs', 'legs', '10 × 1 min jumping squats și 4 × 15 fandări pe fiecare picior')],
+      };
+    }
+  }
+}
+
+export const blockOf = (s: State, day: DayKey, id: string): Block | undefined => planFor(s, day).blocks.find((b) => b.id === id);
+
+/** The plan's day of a block id, from its prefix ('thu-bag' → 3). */
+export const dayOfBlock = (id: string): number => ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].indexOf(id.slice(0, 3));
+
+/** Days since the first week of the combination order. */
+export const weekIndex = (start: DayKey, day: DayKey): number => Math.max(0, Math.floor(daysBetween(start, day) / 7));
