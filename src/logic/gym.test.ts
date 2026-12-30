@@ -73,6 +73,8 @@ test('each kind of day alternates between its two variants, and a day trained ke
 
 test('the athletic days: every exercise of the pictures is in the library, the pairs go back and forth, Lower takes turns', () => {
   for (const p of Object.values(ATH_PLANS)) assert.equal(athDay(p.id).rows.length, p.rows.length, p.id);
+  assert.deepEqual(athDay('upper1').rows.map((x) => [x.pair, x.lift.id, x.repsText]).slice(0, 3), [['1a', 'bench', '5, 4, 3'], ['1b', 'medball_push', '5'], ['2a', 'pull_up', 'AMRAP']]);
+  assert.equal(athDay('upper1').rows.at(-1)?.superset, '5');
   const lower = athDay('lower1');
   assert.deepEqual(lower.rows.slice(0, 2).map((x) => [x.lift.id, x.superset, x.rx.rest[0]]), [['hang_clean', '1', 30], ['broad_jump', '1', 120]]);
   assert.equal(lower.rows.find((x) => x.lift.id === 'ghd_raise')?.superset, '');

@@ -27,7 +27,7 @@ export function athDay(id: AthDay): LiftDay {
     if (!lift) return [];
     const n = r.pair.replace(/\D/g, '');
     return [{
-      row, key: `ath:${id}:${row}`, lift, printed: lift.name, sets: r.sets, repsText: repsText(r.reps), early: String(r.rpe[0]), last: String(r.rpe[1]), restText: restText(r.rest),
+      row, key: `ath:${id}:${row}`, lift, printed: lift.name, sets: r.sets, repsText: r.text ?? repsText(r.reps), early: String(r.rpe[0]), last: String(r.rpe[1]), restText: restText(r.rest),
       rx: { reps: r.reps, earlyRpe: r.rpe[0], lastRpe: r.rpe[1], rest: r.rest, warmups: lift.tier === 'primary' ? 2 : 0 },
       tech: null, superset: (groups.get(n) ?? 0) > 1 ? n : '', swapped: '', byHand: false, choices: [], pair: r.pair, ...(r.side ? { side: true } : {}),
     }];

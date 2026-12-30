@@ -53,7 +53,7 @@ export function athToolsHtml(): string {
   const km = lastLap(state.log, 1000);
   return `<section class="part"><h3>Unelte de atletism</h3>
     <p class="lead">Fiecare sesiune din poze, întreagă sau pe bucăți, și cele patru zile de sală. Ce faci de aici se salvează pe ziua de azi.</p>
-    <ul class="tools">${CONDS.map((c) => tool('cond', c, ICON.timer, COND_NAMES[c], COND_TEXT[c])).join('')}${PARTS.map((p) => tool('part', p, ICON.timer, PART_NAMES[p], p === 'km4' && km ? `${PART_TEXT[p]} · ultima medie ${clock(km)}` : PART_TEXT[p])).join('')}${ATH_DAYS.map((d) => tool('day', d, ICON.plan, ATH_PLANS[d].title, `${ATH_PLANS[d].muscles} · ${ATH_PLANS[d].min} min${ATH_PLANS[d].own ? ' · scris de mine, nu e în poze' : ''}`)).join('')}</ul>
+    <ul class="tools">${CONDS.map((c) => tool('cond', c, ICON.timer, COND_NAMES[c], COND_TEXT[c])).join('')}${PARTS.map((p) => tool('part', p, ICON.timer, PART_NAMES[p], p === 'km4' && km ? `${PART_TEXT[p]} · ultima medie ${clock(km)}` : PART_TEXT[p])).join('')}${ATH_DAYS.map((d) => tool('day', d, ICON.plan, ATH_PLANS[d].title, `${ATH_PLANS[d].muscles} · ${ATH_PLANS[d].min} min`)).join('')}</ul>
   </section>`;
 }
 
@@ -72,7 +72,7 @@ function daySheet(id: AthDay, start: string): void {
     return `<div class="title"><div><p class="kicker">Programul de atletism · ${p.min} min</p><h2>${esc(p.title)}</h2><p>${esc(p.muscles)}</p></div></div>
       <ul class="notes">${p.warm.map((w) => `<li><b>${esc(w.name)}.</b> ${esc(w.cue)}</li>`).join('')}</ul>
       <ol class="lift-rows">${rowsHtml(id)}</ol>
-      <p class="hint">${p.own ? 'Upper 1 nu e în poze: l-am scris în același stil ca Upper 2, ca să ai două zile de sus diferite. ' : ''}Perechile merg 1a, pauză scurtă, 1b, pauza lungă, și tot așa. Săriturile și exercițiile explozive se fac rapid, departe de epuizare; restul, cu kilogramele urcate după dubla progresie.</p>
+      <p class="hint">Perechile merg 1a, pauză scurtă, 1b, pauza lungă, și tot așa. Săriturile și exercițiile explozive se fac rapid, departe de epuizare; restul, cu kilogramele urcate după dubla progresie.</p>
       ${start}`;
   });
 }

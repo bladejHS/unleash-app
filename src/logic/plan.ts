@@ -147,7 +147,7 @@ export function liftVariant(log: Entry[], day: DayKey, split: Split): 0 | 1 {
 const ATH_SWAP = 'Din programul de atletism din pozele tale: exercițiile în perechi (1a, apoi 1b), cu kilogramele notate la fiecare serie. Exercițiile sunt cele din poze, niciunul înlocuit.';
 function athBlock(id: string, day: AthDay, book: string): Block {
   const p = ATH_PLANS[day];
-  return { id, title: p.title, dose: `${p.min} min`, min: p.min, book, kind: 'ath', day, swap: p.own ? `${ATH_SWAP} Upper 1 nu e în poze: e scris în același stil, ca pereche pentru Upper 2.` : ATH_SWAP };
+  return { id, title: p.title, dose: `${p.min} min`, min: p.min, book, kind: 'ath', day, swap: ATH_SWAP };
 }
 const COND_MIN: Record<CondId, number> = { speed: 60, anaerobic: 45, aerobic: 55 };
 function condBlock(id: string, cond: CondId): Block {

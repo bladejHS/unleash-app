@@ -1,7 +1,7 @@
 /* The athletic program (2026-12-30, from the four pictures the athlete sent): Upper 1 and Upper 2 on Tuesday and
    Friday, Lower 1 and Lower 2 taking turns on Sunday, and three running sessions added as a second session on Monday,
    Wednesday and Saturday. The exercises are the printed ones, none swapped (the athlete's choice). Upper 1 is not in
-   the pictures: it is written here in the same style, pressing and pulling where Upper 2 pulls and presses. */
+   the pictures, Upper 1 included (sent on 2026-12-31). */
 import type { Lift } from './lifts.ts';
 
 const ex = (e: Lift) => e;
@@ -50,8 +50,14 @@ export const ATHLETIC_LIFTS: Lift[] = [
     cues: ['Un mâner, scripetele sus, așezat sau în genunchi.', 'Tragi cotul în jos spre buzunar.', 'Revii până la întindere completă, umărul urcă.'] }),
   ex({ id: 'woodchopper', name: 'Cable Woodchopper', pattern: 'core', tier: 'isolation', equipment: ['cable'], targets: { abs: 1 }, step: 1.25, techniques: [],
     cues: ['Lateral față de scripete, brațele aproape întinse.', 'Rotația vine din șolduri și trunchi, nu din brațe.', 'Revii controlat. Repetările pe fiecare parte.'] }),
-  ex({ id: 'pallof', name: 'Pallof Press', pattern: 'core', tier: 'isolation', equipment: ['cable'], targets: { abs: 1 }, step: 1.25, techniques: [],
-    cues: ['Lateral față de scripete, mânerul la piept.', 'Împingi mânerul în față și nu lași cablul să te rotească.', 'O secundă cu brațele întinse, apoi înapoi.'] }),
+  ex({ id: 'medball_push', name: 'Lying Flat Medball Push', pattern: 'power', tier: 'isolation', equipment: ['bodyweight'], targets: { chest: 0.25, triceps: 0.25 }, step: 1, reps: [5, 5], techniques: [],
+    cues: ['Culcat pe spate, mingea medicinală la piept.', 'O arunci drept în sus cât de exploziv poți, cu brațele întinse complet.', 'O prinzi cu brațele moi și o aduci controlat la piept înainte de următoarea. Kg = greutatea mingii.'] }),
+  ex({ id: 'push_press', name: 'Push Press', pattern: 'vPush', tier: 'primary', equipment: ['barbell'], targets: { sideDelts: 0.5, triceps: 0.5 }, step: 2.5, axial: true, reps: [6, 6], techniques: [],
+    cues: ['Bara pe umeri, coatele puțin în fața barei, priza puțin mai lată decât umerii.', 'Un dip scurt din genunchi, cu trunchiul vertical, apoi împingi exploziv din picioare.', 'Picioarele dau elanul, brațele termină sus, cu capul trecut prin „fereastră”.', 'Cobori controlat pe umeri, amortizând din genunchi.'] }),
+  ex({ id: 'rot_slam', name: 'Rotational Med Ball Slam', pattern: 'power', tier: 'isolation', equipment: ['bodyweight'], targets: { abs: 0.5 }, step: 1, reps: [4, 4], techniques: [],
+    cues: ['Mingea sus, deasupra unui umăr.', 'Rotești trunchiul și o izbești în sol lângă piciorul opus, cât de tare poți.', 'Pivotezi pe piciorul din spate. Câte 4 pe fiecare parte. Kg = greutatea mingii.'] }),
+  ex({ id: 'ab_rollout', name: 'Ab Rollout', pattern: 'core', tier: 'isolation', equipment: ['bodyweight'], targets: { abs: 1 }, step: 0, techniques: [],
+    cues: ['Din genunchi, roata sub umeri, bazinul ușor rotit în față.', 'Rulezi în față doar cât spatele jos rămâne drept, fără să se lase.', 'Te tragi înapoi din abdomen, nu din șolduri.'] }),
 ];
 
 /** Which day of the program: the number kept with a lifting entry, next to its program. */
@@ -67,6 +73,8 @@ export interface AthRow {
   id: string;
   sets: number;
   reps: [number, number];
+  /** What the picture prints, where it is not a plain range: "5, 4, 3", "AMRAP". */
+  text?: string;
   /** Reps or seconds on each side. */
   side?: boolean;
   /** Rest after this exercise, seconds; inside a pair the short one, after the last of the pair the long one. */
@@ -75,7 +83,7 @@ export interface AthRow {
   rpe: [number, number];
 }
 export interface AthWarm { name: string; sec: number; cue: string }
-export interface AthDayPlan { id: AthDay; title: string; muscles: string; warm: AthWarm[]; rows: AthRow[]; min: number; own?: boolean }
+export interface AthDayPlan { id: AthDay; title: string; muscles: string; warm: AthWarm[]; rows: AthRow[]; min: number }
 
 const PAIR_REST: [number, number] = [30, 60];
 const POWER: [number, number] = [7, 7];
@@ -84,22 +92,23 @@ const ACC: [number, number] = [8, 9];
 
 export const ATH_PLANS: Record<AthDay, AthDayPlan> = {
   upper1: {
-    id: 'upper1', title: 'Upper Body 1', muscles: 'piept, spate, umeri, brațe', min: 55, own: true,
+    id: 'upper1', title: 'Upper Body 1', muscles: 'piept, spate, umeri, brațe, abdomen', min: 60,
     warm: [
-      { name: 'Thoracic Rotations', sec: 90, cue: 'În patru labe, o mână la ceafă: rotești cotul spre tavan și înapoi. Jumătate de timp pe fiecare parte.' },
-      { name: 'Band Pull-Aparts', sec: 60, cue: 'Banda la nivelul pieptului, brațele întinse: o deschizi până la piept, omoplații se strâng.' },
-      { name: 'Scap Push-Ups', sec: 60, cue: 'În poziție de flotare, brațele drepte: cobori pieptul doar din omoplați, apoi împingi podeaua.' },
+      { name: 'Thoracic Mobility', sec: 90, cue: 'Rotații toracice în patru labe și extensii pe un rulou de spumă.' },
+      { name: 'Shoulder Stability', sec: 60, cue: 'Banda: rotații externe cu cotul lipit de corp, câte jumătate de timp pe fiecare braț.' },
+      { name: 'Scapular Control', sec: 60, cue: 'Flotări din omoplați și tracțiuni din omoplați, atârnat de bară.' },
     ],
     rows: [
-      { pair: '1a', id: 'db_bench', sets: 3, reps: [6, 8], rest: PAIR_REST, rpe: HEAVY },
-      { pair: '1b', id: 'pulldown', sets: 3, reps: [6, 8], rest: [120, 180], rpe: HEAVY },
-      { pair: '2a', id: 'db_incline', sets: 3, reps: [10, 10], rest: PAIR_REST, rpe: ACC },
-      { pair: '2b', id: 'cable_row', sets: 3, reps: [10, 10], rest: [60, 120], rpe: ACC },
-      { pair: '3a', id: 'cable_lateral', sets: 3, reps: [12, 12], rest: PAIR_REST, rpe: ACC },
-      { pair: '3b', id: 'pallof', sets: 3, reps: [10, 10], side: true, rest: [60, 120], rpe: HEAVY },
-      { pair: '4a', id: 'face_pull', sets: 3, reps: [12, 15], rest: [60, 90], rpe: ACC },
-      { pair: '5a', id: 'hammer_curl', sets: 2, reps: [10, 12], rest: PAIR_REST, rpe: ACC },
-      { pair: '5b', id: 'pressdown', sets: 2, reps: [10, 12], rest: [60, 120], rpe: ACC },
+      { pair: '1a', id: 'bench', sets: 3, reps: [3, 5], text: '5, 4, 3', rest: PAIR_REST, rpe: [8, 9] },
+      { pair: '1b', id: 'medball_push', sets: 3, reps: [5, 5], rest: [180, 300], rpe: POWER },
+      { pair: '2a', id: 'pull_up', sets: 3, reps: [1, 30], text: 'AMRAP', rest: [120, 180], rpe: [9, 10] },
+      { pair: '3a', id: 'push_press', sets: 3, reps: [6, 6], rest: PAIR_REST, rpe: HEAVY },
+      { pair: '3b', id: 'rot_slam', sets: 3, reps: [4, 4], side: true, rest: [120, 180], rpe: POWER },
+      { pair: '4a', id: 'face_pull', sets: 3, reps: [10, 10], rest: PAIR_REST, rpe: ACC },
+      { pair: '4b', id: 'ab_rollout', sets: 3, reps: [6, 8], rest: [60, 120], rpe: ACC },
+      { pair: '5a', id: 'hammer_curl', sets: 2, reps: [8, 10], rest: PAIR_REST, rpe: ACC },
+      { pair: '5b', id: 'pressdown', sets: 2, reps: [8, 10], rest: PAIR_REST, rpe: ACC },
+      { pair: '5c', id: 'db_shrug', sets: 2, reps: [8, 10], rest: [60, 120], rpe: ACC },
     ],
   },
   upper2: {
