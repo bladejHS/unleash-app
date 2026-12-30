@@ -9,6 +9,7 @@ import { state, today } from './core.ts';
 import { esc } from './dom.ts';
 import { ICON } from './icons.ts';
 import { blockRow, num, top } from './parts.ts';
+import { athToolsHtml } from './athletic.ts';
 import { openSheet } from './sheet.ts';
 
 /** A block the way the book writes it: the dose, then the name. */
@@ -18,7 +19,8 @@ function lineOf(b: Block): string {
     case 'shower': return b.title;
     case 'run': return `20 min ${b.title}`;
     case 'workout': return b.workout === 'legs' ? `4 × 15 ${b.title} (pe fiecare parte)` : `60 min ${b.title}`;
-    case 'lift': return `${b.dose} ${b.title} (sală)`;
+    case 'lift': case 'ath': return `${b.dose} ${b.title} (sală)`;
+    case 'cond': return `${b.title}: ${b.dose}`;
     case 'prep': return b.mode === 'chain' ? `10 min ${b.title} (${b.dose})` : `${b.title}: ${b.dose}`;
     case 'pace': return `${b.title} (${b.dose})`;
     default: return `${b.dose} ${b.title}`;
@@ -40,17 +42,19 @@ export function weekHtml(): string {
   const gate = jumpsGate(state, day), stage = runStageOf(state), sleep = average(state, day, 'sleep'), block = blockAt(state, day);
   const changes = [
     ['Kickboxing în loc de box', 'Shadow și sac cu lovituri de picior, genunchi și check-uri, alese pentru un luptător înalt: distanță lungă, piciorul din față, ieșiri în unghi.'],
-    ['Sala din „The Muscle Ladder”', 'În locul calisteniei de marți și vineri și al genuflexiunilor cu săritură și fandărilor de duminică: zilele Push, Pull și Legs din programele lui Jeff Nippard, cu kilograme, RPE și pauzele din carte. Fiecare zi alternează între varianta de forță și cea de masă musculară.'],
+    ['Sala de atletism', 'În locul calisteniei de marți și vineri și al genuflexiunilor cu săritură și fandărilor de duminică: Upper 1 marți, Upper 2 vineri, iar duminică Lower 1 și Lower 2 pe rând, din programul din pozele tale. Exercițiile merg în perechi (1a, apoi 1b), cu kilograme, RPE și pauze. Upper 1 nu era în poze: l-am scris în același stil.'],
+    ['Două sesiuni', 'Luni Speed, miercuri Anaerobic Conditioning, sâmbătă Aerobic Conditioning: a doua sesiune a zilei, peste ce era deja. Fiecare are încălzirea ei, cronometrul cu voce și timpii notați. Le găsești și ca unelte, mai jos.'],
     ['Blocuri de 4 săptămâni', `Luni, în locul celor 10 minute cu greutatea corpului: testul de genuflexiuni, abdomene, flotări și tracțiuni la început și în săptămâna 4 a fiecărui bloc, iar între teste lanțul celor patru la un procent din maxim. Sâmbătă, câteva serii ușoare. Acum: blocul ${block.n}, săptămâna ${block.week}.`],
     ['1 km din blocul 2', `Duminica din primul bloc rămâne alergarea în pași (acum pasul ${stage + 1} din ${RUN_STEPS.length}), cu testul de 1 km la final. Apoi, intervale la același ritm, cu bucăți tot mai lungi, și un test în săptămâna 4 a fiecărui bloc.`],
     ['Sărituri doar când genunchii le duc', `Coarda de joi rămâne din carte sub 120 kg și cu genunchiul liniștit; altfel, aceeași muncă pe sol. Acum: ${gate.ok ? 'din carte' : 'pe sol'}. ${gate.why}`],
     ['Întinderi în mișcare la început', 'Cele 15 minute de întinderi dinaintea sălii se fac în mișcare; întinderile ținute vin la final și sâmbătă, când nu iau din forță.'],
-    ['Exerciții înlocuite cu motiv', 'Fără greutate pe spate, genunchi dureros, greutatea corpului: exercițiul din carte trece singur pe varianta tipărită lângă el, și scrie de ce.'],
+    ['Ca în poze', 'Exercițiile programului de atletism rămân cele din poze, cu săriturile și sprinturile lor: nu se înlocuiesc singure. Notează genunchiul după fiecare sesiune; dacă doare, sari peste săriturile zilei.'],
     ['Nutriția e în NUTRIX', 'Capitolul despre mâncare nu e aici: mesele și caloriile le ții în NUTRIX, legat cu un cod din Setări.'],
   ];
   return `${top()}
   <section class="hero small"><p class="kicker">Planul săptămânii</p><h1><span>Unleash</span> your inner beast</h1><p class="lead">Săptămâna din carte, în kickboxing, pentru un luptător înalt. Apasă pe o zi ca s-o vezi pe larg.</p></section>
   <ol class="timeline">${rows}</ol>
+  ${athToolsHtml()}
   <section class="part"><h3>Trei reguli</h3>
     <ol class="rules">
       <li><b>Intensitate, nu durată</b><span>Runde de 3 minute cu pauze scurte, iar apelul îți dă ritmul. Antrenamentul scurt și intens bate orele lungi.</span></li>
@@ -69,7 +73,7 @@ function daySheet(i: number): void {
     return `<div class="title"><div><p class="kicker">${esc(DAY_RO[i] ?? '')}${isToday ? ' · azi' : ''}</p><h2>${esc(plan.title)}</h2>${plan.muscles ? `<p>${esc(plan.muscles)}</p>` : ''}</div></div>
       <ul class="tips in-sheet">${plan.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
       <ol class="blocks">${plan.blocks.map((b, k) => blockRow(b, k, day, false)).join('')}</ol>
-      <ul class="notes book">${plan.blocks.map((b) => `<li><b>În carte:</b> ${esc(b.book)}.</li>`).join('')}</ul>
+      <ul class="notes book">${plan.blocks.filter((b) => b.book).map((b) => `<li><b>În carte:</b> ${esc(b.book)}.</li>`).join('')}</ul>
       ${isToday ? '' : '<p class="hint">Un bloc pornit de aici se salvează pe ziua de azi.</p>'}`;
   });
 }

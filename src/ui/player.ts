@@ -15,7 +15,8 @@ import { earnedNext, isRecord, lastLog, tooHard } from '../logic/progress.ts';
 import { rebuildLift, rebuildWorkout, reactPick, type LiftInfo, type Phase, type Session } from '../logic/session.ts';
 import { newId } from '../logic/store.ts';
 import { clock } from '../logic/time.ts';
-import type { Entry, ExLog, LiftLog, PrepLog, TestId } from '../logic/types.ts';
+import { lapSpread } from '../logic/athletic.ts';
+import type { Entry, ExLog, LapLog, LiftLog, PrepLog, TestId } from '../logic/types.ts';
 import { beep, bell, clap, holdScreen, hum, hush, speak, wake } from './audio.ts';
 import { act, isArmed, render, save, state, today, twice } from './core.ts';
 import { el, esc, haptic, patch } from './dom.ts';
@@ -61,6 +62,8 @@ interface Run {
   /** The kilometre test: Date.now() at the start, then the seconds. */
   trialAt: number;
   trial: number | null;
+  /** The timed pieces of a running session. */
+  laps: LapLog[];
 }
 
 let run: Run | null = null, loop = 0;
@@ -73,7 +76,7 @@ const lengthOf = (p: Phase): number => (p.tag === 'hold' ? p.set?.target ?? 0 : 
 const rowOf = (r: Run, row: number): LiftPlan | undefined => r.s.lift?.rows.find((x) => x.row === row);
 const COUNTED: ReadonlySet<string> = new Set(['ready', 'rest', 'move', 'run', 'walk', 'cold', 'warm', 'hold']);
 /** Tapped through, not timed: no pause, a skip of their own. */
-const TAPPED: ReadonlySet<string> = new Set(['set', 'count', 'lift', 'score', 'trial']);
+const TAPPED: ReadonlySet<string> = new Set(['set', 'count', 'lift', 'score', 'trial', 'lap']);
 const QUARTERS: Array<[number, string]> = [[0.25, 'Un sfert'], [0.5, 'Jumătate'], [0.75, 'Ultimul sfert']];
 
 export function play(s: Session): void {
@@ -82,7 +85,7 @@ export function play(s: Session): void {
   run = {
     s, i: 0, t0: performance.now(), paused: null, spent: 0, armed: false, call: null, nextCall: 3, prev: null, pool: null, fired: new Set(),
     results: new Map(), reps: 0, score: 0, done: 0, end: false, rpe: null, knee: null, note: '', flash: '', lowered: new Set(),
-    lifts: new Map(), kg: new Map(), sug: new Map(), lreps: 0, lrpe: null, open: null, prep: [], trialAt: 0, trial: null,
+    lifts: new Map(), kg: new Map(), sug: new Map(), lreps: 0, lrpe: null, open: null, prep: [], trialAt: 0, trial: null, laps: [],
   };
   enter(0);
   box.classList.add('on');
@@ -132,6 +135,7 @@ function enter(over: number): void {
   if (p.set) r.reps = p.set.target;
   if (p.score) r.reps = p.score.target;
   if (p.lift) primeLift(r, p.lift);
+  if (p.tag === 'lap') r.armed = true;
   if (p.tag !== 'rest') r.flash = '';
   if (over > 1.5) return;
   if (p.bell) bell(1);
@@ -171,6 +175,7 @@ function tick(): void {
   if (p.half && sec >= 20 && t >= sec / 2 && !r.fired.has('mid')) { r.fired.add('mid'); beep(true); speak('Jumătate', 'ro'); }
   if (p.pre && sec >= 10 && left <= 5 && !r.fired.has('pre')) { r.fired.add('pre'); speak(p.pre, 'ro'); }
   if (p.tag === 'trial') { const m = Math.floor(t / 60); if (m >= 1 && !r.fired.has(`m${m}`)) { r.fired.add(`m${m}`); beep(true); speak(m === 1 ? 'Un minut' : `${m} minute`, 'ro'); } }
+  if (p.splits) for (const x of p.splits) if (t >= x.at && !r.fired.has(`s${x.at}`)) { r.fired.add(`s${x.at}`); beep(true); speak(x.say, 'ro'); }
   if (p.tag === 'breath') breathe(r, t);
   if (p.calls && t >= r.nextCall && left > 2.5) callNext(r, p, t);
   const face = document.getElementById('pclock');
@@ -258,7 +263,7 @@ function finish(): void {
   if (!r) return;
   r.end = true;
   hush();
-  if (r.s.kind === 'rounds' || r.s.kind === 'intervals') bell(3);
+  if (r.s.kind === 'rounds' || r.s.kind === 'intervals' || r.s.kind === 'cond') bell(3);
   void holdScreen(false);
   paintPlayer();
 }
@@ -308,9 +313,9 @@ function liftBody(r: Run, p: Phase): string {
   const tech = info.last && x.tech ? TECH_TEXT[x.tech] : null;
   const warm = first && x.rx.warmups > 0 && kg > 0 && !e.timed && !e.assisted ? warmupSets(kg, x.rx.warmups, e.step || 2.5, barOf(e)) : [];
   const last = first ? lastDone(e.id, x.rx.reps, state.log) : undefined, sug = r.sug.get(x.row);
-  const rx = [`${x.repsText} ${e.timed ? 's' : 'repetări'}`, `RPE ${info.last ? x.last : x.early}`, `pauză ${x.restText}`];
+  const rx = [`${x.repsText} ${e.timed ? 's' : 'repetări'}${x.side ? ' pe fiecare parte' : ''}`, `RPE ${info.last ? x.last : x.early}`, `pauză ${x.restText}`];
   const was = done.length ? `Azi: ${setsText(done)}` : last ? `Data trecută: ${setsText(last.sets)}` : '';
-  return `<p class="kicker">${esc(p.sub)}</p><h1>${esc(e.name)}</h1>
+  return `<p class="kicker">${x.pair ? `${esc(x.pair)} · ` : ''}${esc(p.sub)}</p><h1>${esc(e.name)}</h1>
     <p class="p-rx">${rx.map(esc).join(' · ')}</p>
     ${x.swapped && first ? `<p class="p-why">În loc de ${esc(x.printed)}: ${esc(x.swapped)}.</p>` : ''}
     ${tech ? `<p class="p-tech"><b>Ultima serie: ${esc(tech.name)}.</b> ${esc(tech.how)}</p>` : ''}
@@ -325,8 +330,8 @@ function liftBody(r: Run, p: Phase): string {
     ${was ? `<p class="p-last">${esc(was)}</p>` : ''}
     ${first && sug?.note ? `<p class="p-note">${esc(sug.note)}</p>` : ''}
     <button class="wide" data-act="p-lift">Gata seria</button>
-    <div class="acts center"><button class="link" data-act="p-open" data-v="how">${r.open === 'how' ? 'Ascund' : 'Cum se face'}</button>${first ? `<button class="link" data-act="p-open" data-v="swap">${r.open === 'swap' ? 'Ascund' : 'Alt exercițiu'}</button>` : ''}</div>
-    ${r.open === 'how' ? howHtml(x) : r.open === 'swap' && first ? swapHtml(x) : ''}`;
+    <div class="acts center"><button class="link" data-act="p-open" data-v="how">${r.open === 'how' ? 'Ascund' : 'Cum se face'}</button>${first && x.choices.length ? `<button class="link" data-act="p-open" data-v="swap">${r.open === 'swap' ? 'Ascund' : 'Alt exercițiu'}</button>` : ''}</div>
+    ${r.open === 'how' ? howHtml(x) : r.open === 'swap' && first && x.choices.length ? swapHtml(x) : ''}`;
 }
 
 function bodyHtml(r: Run, p: Phase): string {
@@ -361,6 +366,13 @@ function bodyHtml(r: Run, p: Phase): string {
       return `<p class="kicker">${esc(p.sub)}</p><h1>${esc(p.title)}</h1>
         <div class="p-clock" id="pclock">${clock(r.armed ? t : 0)}</div>${cue}
         <button class="wide" data-act="p-trial-go">${r.armed ? 'Am trecut linia' : 'Start'}</button>`;
+    case 'lap': {
+      const same = p.lap ? r.laps.filter((x) => x.m === p.lap?.m && x.name === p.lap.name) : [], first = same[0];
+      return `<p class="kicker">${esc(p.sub)}</p><h1>${esc(p.title)}</h1>
+        <div class="p-clock" id="pclock">${clock(t)}</div>${cue}
+        ${first && p.lap && p.lap.m >= 1000 ? `<p class="p-last">Primul km: ${clock(first.sec)}. Ține același timp.</p>` : same.length ? `<p class="p-last">Azi: ${same.map((x) => clock(x.sec)).join(' · ')}</p>` : ''}
+        <button class="wide" data-act="p-lap">Gata, am trecut linia</button>`;
+    }
     case 'hold': {
       const info = p.set, ex = info ? exerciseById(info.id) : undefined;
       if (!info || !ex) return '';
@@ -379,7 +391,7 @@ function bodyHtml(r: Run, p: Phase): string {
     case 'work': {
       const c = r.call;
       const said = c ? `<div class="p-call${c.react ? ' react' : ''}" data-key="${esc(c.key)}">${c.big ? `<h2>${esc(c.big)}</h2>` : ''}${c.react ? '<p class="p-you">Tu:</p>' : ''}${c.seq.length ? strikes(c.seq) : ''}${c.note && !c.react ? `<p>${esc(c.note)}</p>` : ''}</div>` : cue;
-      const end = r.s.kind === 'pace' ? 'Ultima bucată: același ritm până la capăt.' : 'Ultima rundă. Când vrei să încetinești, mai ții 30 de secunde.';
+      const end = r.s.kind === 'pace' ? 'Ultima bucată: același ritm până la capăt.' : r.s.kind === 'cond' ? 'Ultima bucată: tot ce a mai rămas, cu tehnica curată.' : 'Ultima rundă. Când vrei să încetinești, mai ții 30 de secunde.';
       const vision = p.last ? `<p class="p-vision">${esc(state.vision.trim() || end)}</p>` : '';
       return `<p class="kicker">${esc(p.title)} · ${esc(p.sub)}</p>${face}${said}${vision}`;
     }
@@ -394,7 +406,7 @@ function bodyHtml(r: Run, p: Phase): string {
 
 function footHtml(r: Run, p: Phase): string {
   if (p.tag === 'count') return '';
-  if (TAPPED.has(p.tag)) return `<footer class="p-foot"><span>${esc(nextLine(r))}</span><button class="quiet" data-act="p-skip">${p.tag === 'trial' ? 'Sar testul' : 'Sar seria'}</button></footer>`;
+  if (TAPPED.has(p.tag)) return `<footer class="p-foot"><span>${esc(nextLine(r))}</span><button class="quiet" data-act="p-skip">${p.tag === 'trial' ? 'Sar testul' : p.tag === 'lap' ? 'Sar bucata' : 'Sar seria'}</button></footer>`;
   const more = p.tag === 'rest' ? '<button class="pill" data-act="p-more">+30 s</button>' : '';
   return `<footer class="p-foot"><span>${esc(nextLine(r))}</span><span class="p-acts">${more}<button class="round" data-act="p-skip" aria-label="Sari peste">${ICON.skip}</button></span></footer>`;
 }
@@ -408,6 +420,17 @@ function liftRows(r: Run): string {
     return `<li><b>${esc(x.lift.name)}</b><span>${l.sets.map((s) => `${ro(s.kg)} kg × ${s.reps}${s.rpe ? ` · RPE ${s.rpe}` : ''}`).join('<br>')}</span>${next.kg !== null ? `<small class="up">Data viitoare: ${ro(next.kg)} kg, ${esc(next.reps)} repetări.</small>` : `<small>${esc(next.note)}</small>`}</li>`;
   }).join('');
 }
+
+function lapRows(r: Run): string {
+  const groups = new Map<string, LapLog[]>();
+  for (const x of r.laps) groups.set(x.m ? x.name : 'Conuri', [...(groups.get(x.m ? x.name : 'Conuri') ?? []), x]);
+  return [...groups.entries()].map(([name, list]) => {
+    const spread = list[0] && list[0].m >= 1000 ? lapSpread(list.map((x) => x.sec)) : null;
+    const said = spread ? `<small class="${spread.even ? 'up' : ''}">${spread.even ? `Constant: ${spread.gap} s între cel mai rapid și cel mai lent km.` : `${spread.gap} s între cel mai rapid și cel mai lent km: data viitoare pornește mai calm.`}</small>` : '';
+    return `<li><b>${esc(name)}</b><span>${list.map((x) => `${x.m ? '' : `${esc(x.name)} `}${clock(x.sec)}`).join(lapJoin(list))}</span>${said}</li>`;
+  }).join('');
+}
+const lapJoin = (list: LapLog[]): string => (list.some((x) => !x.m) ? '<br>' : ' · ');
 
 function prepRows(r: Run): string {
   const groups = new Map<TestId, PrepLog[]>();
@@ -436,6 +459,7 @@ function endHtml(r: Run): string {
   const sum: string[] = [];
   if (s.kind === 'rounds') sum.push(`${r.done} ${r.done === 1 ? 'rundă' : 'runde'}`);
   if (s.kind === 'intervals') sum.push(`${r.done} serii`);
+  if (s.kind === 'cond') { const n = r.done + r.laps.length; sum.push(`${n} ${n === 1 ? 'bucată' : 'bucăți'}`); }
   if (s.kind === 'lift') { const n = [...r.lifts.values()].reduce((t, l) => t + l.sets.length, 0); sum.push(`${n} ${n === 1 ? 'serie' : 'serii'}`); }
   if (s.kind === 'prep' && s.prep !== 'test') sum.push(`${r.prep.length} ${r.prep.length === 1 ? 'serie' : 'serii'}`);
   if (s.kind === 'pace') sum.push(r.trial !== null ? `1 km în ${clock(r.trial)}` : `${r.done} ${r.done === 1 ? 'bucată' : 'bucăți'}`);
@@ -445,7 +469,7 @@ function endHtml(r: Run): string {
     if (!ex) return '';
     const up = earnedNext(ex, l), down = tooHard(ex, l) && !r.lowered.has(l.id);
     return `<li><b>${esc(ex.vars[l.level] ?? ex.name)}</b><span>${l.sets.filter((x) => x !== undefined).join(' · ')}${ex.type === 'time' ? ' s' : ''}</span>${up ? `<small class="up">Toate seriile la ${ex.hi}: data viitoare urci la ${esc(ex.vars[l.level + 1] ?? '')}.</small>` : ''}${down ? `<small>Sub ${ex.lo} la toate seriile. <button class="link" data-act="p-lower" data-id="${l.id}">Cobor la ${esc(ex.vars[l.level - 1] ?? '')}</button></small>` : ''}</li>`;
-  }).join('') + liftRows(r) + prepRows(r);
+  }).join('') + liftRows(r) + prepRows(r) + lapRows(r);
   const scale = (name: string, from: number, value: number | null) => `<div class="scale" role="group">${Array.from({ length: 11 - from }, (_, k) => k + from).map((n) => `<button class="${value === n ? 'on' : ''}" data-act="p-${name}" data-n="${n}" aria-pressed="${value === n}">${n}</button>`).join('')}</div>`;
   return `<div class="p-end">
     <p class="kicker">Gata</p><h1>${esc(s.title)}</h1><p class="p-sum">${sum.join(' · ')}</p>
@@ -507,7 +531,7 @@ export const playerActs: Record<string, Act> = {
     const r = run;
     if (!r) return;
     if (!twice('p-stop')) { haptic(); paintPlayer(); return; }
-    const p = phaseOf(r), worked = r.done > 0 || r.results.size > 0 || r.lifts.size > 0 || r.prep.length > 0 || r.trial !== null || r.score > 0 || r.spent + (p ? elapsed(r) : 0) >= 60;
+    const p = phaseOf(r), worked = r.done > 0 || r.laps.length > 0 || r.results.size > 0 || r.lifts.size > 0 || r.prep.length > 0 || r.trial !== null || r.score > 0 || r.spent + (p ? elapsed(r) : 0) >= 60;
     if (p && p.tag !== 'count' && worked) { r.spent += Math.min(elapsed(r), lengthOf(p) || elapsed(r)); if (p.tag === 'work' && elapsed(r) >= p.sec * 0.5) r.done++; finish(); }
     else close();
   },
@@ -591,6 +615,13 @@ export const playerActs: Record<string, Act> = {
     bell(2);
     leave(r, p, elapsed(r), false);
   },
+  'p-lap'() {
+    const r = run, p = r && phaseOf(r);
+    if (!r || !p || p.tag !== 'lap' || !p.lap) return;
+    r.laps.push({ name: p.lap.name, m: p.lap.m, sec: Math.max(1, Math.round(elapsed(r))) });
+    bell(2);
+    leave(r, p, elapsed(r), false);
+  },
   'p-trial'(d) { const r = run; if (r && r.trial !== null) { r.trial = Math.max(60, Math.min(3600, r.trial + num(d, 'by'))); haptic(); paintPlayer(); } },
   'p-count'(d) { const r = run; if (r) { r.score = Math.max(0, r.score + num(d, 'by')); haptic(); paintPlayer(); } },
   'p-keep'() {
@@ -624,6 +655,7 @@ function saveRun(): void {
   const e: Entry = { id: newId(), day, at: Date.now(), block: s.key, kind: s.kind, title: s.title, min: Math.max(1, Math.round(r.spent / 60)) };
   if (s.kind === 'rounds') { e.rounds = r.done; if (s.mode) e.mode = s.mode; e.kicks = s.opts.kicks && (s.mode === 'shadow' || s.mode === 'bag'); }
   if (s.kind === 'intervals') e.rounds = r.done;
+  if (s.kind === 'cond') { e.rounds = r.done; if (r.laps.length) e.laps = r.laps; }
   if (s.kind === 'workout') e.ex = [...r.results.values()].map((l) => ({ ...l, sets: l.sets.filter((x) => typeof x === 'number') })).filter((l) => l.sets.length);
   if (s.kind === 'lift') { e.lifts = [...r.lifts.values()].filter((l) => l.sets.length); if (s.lift) { e.program = s.lift.program; e.bookDay = s.lift.bookDay; } }
   if (s.kind === 'prep') { e.prep = r.prep; if (s.prep) e.prepMode = s.prep; }

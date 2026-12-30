@@ -103,6 +103,9 @@ export interface LiftPlan {
   byHand: boolean;
   /** What a tap can switch to, with why one does not fit. */
   choices: Array<{ id: string; name: string; from: 0 | 1 | 2; why: string }>;
+  /** The athletic program: the label of the pair ("1a") and reps counted on each side. */
+  pair?: string;
+  side?: boolean;
 }
 export interface LiftDay { program: number; bookDay: number; name: string; time: string; rows: LiftPlan[]; skipped: string[] }
 

@@ -36,6 +36,10 @@ export function summary(e: Entry): string {
   }
   if (e.kind === 'pace') out.push(e.trial !== undefined ? `1 km în ${clock(e.trial)} (${speedText(e.trial)})` : `${many(e.rounds ?? 0, 'bucată', 'bucăți')}${e.pace ? ` la ${speedText(e.pace)}` : ''}`);
   if (e.kind === 'run' && e.stage !== undefined) out.push(runSplit(e.stage));
+  if (e.kind === 'cond') {
+    const km = (e.laps ?? []).filter((x) => x.m >= 400);
+    out.push(km.length ? km.map((x) => `${x.name} ${clock(x.sec)}`).join(', ') : many(e.rounds ?? 0, 'bucată', 'bucăți'));
+  }
   if (e.kind === 'walk' && e.steps !== undefined) out.push(`${num(e.steps)} pași`);
   if (e.rpe !== undefined) out.push(`efort ${e.rpe}`);
   if (e.knee !== undefined) out.push(`genunchi ${e.knee}`);
@@ -54,7 +58,7 @@ export function blockRow(b: Block, i: number, day: DayKey, next: boolean): strin
   const e = entryOf(day, b.id);
   return `<li class="block${e ? ' done' : ''}${next ? ' next' : ''}" data-key="${b.id}">
     <span class="idx" aria-hidden="true">${e ? ICON.check : String(i + 1).padStart(2, '0')}</span>
-    <div class="bl-text"><b>${esc(b.title)}</b><small>${esc(b.dose)}${b.kind === 'lift' || b.dose === `${b.min} min` ? '' : ` · ${b.min} min`}</small>${e ? `<small class="got">${esc(summary(e))}</small>` : ''}${b.swap ? `<small class="swap">${esc(b.swap)}</small>` : ''}${b.kind === 'lift' ? `<button class="link" data-act="lift-day" data-id="${b.id}" data-day="${day}">${savedPack() ? 'Exercițiile zilei' : 'Deschide cartea'}</button>` : ''}</div>
+    <div class="bl-text"><b>${esc(b.title)}</b><small>${esc(b.dose)}${b.kind === 'lift' || b.kind === 'ath' || b.dose === `${b.min} min` ? '' : ` · ${b.min} min`}</small>${e ? `<small class="got">${esc(summary(e))}</small>` : ''}${b.swap ? `<small class="swap">${esc(b.swap)}</small>` : ''}${b.kind === 'lift' ? `<button class="link" data-act="lift-day" data-id="${b.id}" data-day="${day}">${savedPack() ? 'Exercițiile zilei' : 'Deschide cartea'}</button>` : ''}${b.kind === 'ath' ? `<button class="link" data-act="ath-day" data-v="${b.day}" data-id="${b.id}" data-day="${day}">Exercițiile zilei</button>` : ''}${b.kind === 'cond' ? `<button class="link" data-act="ath-cond" data-v="${b.cond}" data-id="${b.id}" data-day="${day}">Ce conține</button>` : ''}</div>
     <button class="play${e ? ' again' : ''}" data-act="start" data-id="${b.id}" data-day="${day}" aria-label="${e ? 'Încă o dată' : 'Pornește'}: ${esc(b.title)}">${ICON.play}</button>
   </li>`;
 }

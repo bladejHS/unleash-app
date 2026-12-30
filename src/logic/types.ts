@@ -48,7 +48,9 @@ export interface Settings {
   runGoal: number | null;
 }
 
-export type EntryKind = 'rounds' | 'workout' | 'lift' | 'prep' | 'pace' | 'routine' | 'intervals' | 'run' | 'breath' | 'meditation' | 'shower' | 'walk';
+export type EntryKind = 'rounds' | 'workout' | 'lift' | 'prep' | 'pace' | 'routine' | 'intervals' | 'run' | 'breath' | 'meditation' | 'shower' | 'walk' | 'cond';
+/** A timed piece of a running session: the cones, a 400 m, a kilometre. */
+export interface LapLog { name: string; m: number; sec: number }
 /** One exercise of the reps work: what it aimed at and what was done. */
 export interface PrepLog { test: TestId; reps: number; target: number }
 
@@ -92,6 +94,8 @@ export interface Entry {
   steps?: number;
   /** The run/walk step it was run at. */
   stage?: number;
+  /** The timed pieces of a running session. */
+  laps?: LapLog[];
   /** Rounds: shadow, bag, footwork, rope, reaction or a free timer. */
   mode?: string;
   /** The caller used kicks and knees. */

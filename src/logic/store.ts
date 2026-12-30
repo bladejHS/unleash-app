@@ -1,6 +1,6 @@
 /* How the state is kept: read back field by field, so an old or damaged copy gives sensible values instead of a crash. */
 import { isKey, monday, todayKey, type DayKey } from './time.ts';
-import type { Auto, DayMark, Entry, EntryKind, ExLog, LiftLog, LiftSet, Pace, PplPick, PrepLog, Profile, Rules, Settings, Stance, State, TestId, TestResult, Win } from './types.ts';
+import type { Auto, DayMark, Entry, EntryKind, ExLog, LapLog, LiftLog, LiftSet, Pace, PplPick, PrepLog, Profile, Rules, Settings, Stance, State, TestId, TestResult, Win } from './types.ts';
 
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -10,7 +10,7 @@ const str = (x: unknown, d: string, max = 4000): string => (typeof x === 'string
 const bool = (x: unknown, d: boolean): boolean => (typeof x === 'boolean' ? x : d);
 const pick = <T extends string>(x: unknown, options: readonly T[], d: T): T => options.find((o) => o === x) ?? d;
 
-const KINDS: readonly EntryKind[] = ['rounds', 'workout', 'lift', 'prep', 'pace', 'routine', 'intervals', 'run', 'breath', 'meditation', 'shower', 'walk'];
+const KINDS: readonly EntryKind[] = ['rounds', 'workout', 'lift', 'prep', 'pace', 'routine', 'intervals', 'run', 'breath', 'meditation', 'shower', 'walk', 'cond'];
 const TESTS: readonly TestId[] = ['squats', 'situps', 'pushups', 'pullups', 'run1k'];
 const PPL: readonly PplPick[] = ['auto', '18', '19', '20'];
 const RULES: readonly Rules[] = ['k1', 'lowkick', 'fullcontact'];
@@ -62,6 +62,11 @@ function liftLog(x: unknown): LiftLog | null {
   const sets = Array.isArray(x['sets']) ? x['sets'].map(liftSet).filter((s): s is LiftSet => s !== null).slice(0, 20) : [];
   return { id: x['id'].slice(0, 40), row: num(x['row'], 0, 0, 20), lo: num(x['lo'], 0, 0, 999), hi: num(x['hi'], 0, 0, 999), sets };
 }
+function lapLog(x: unknown): LapLog | null {
+  if (!isObj(x)) return null;
+  const m = numOr(x['m'], 0, 50000), sec = numOr(x['sec'], 1, 7200);
+  return m !== null && sec !== null ? { name: str(x['name'], '', 40), m, sec } : null;
+}
 function prepLog(x: unknown): PrepLog | null {
   if (!isObj(x)) return null;
   const test = TESTS.find((t) => t === x['test']), reps = numOr(x['reps'], 0, 999), target = numOr(x['target'], 0, 999);
@@ -82,11 +87,12 @@ function entry(x: unknown): Entry | null {
   const ex = Array.isArray(x['ex']) ? x['ex'].map(exLog).filter((l): l is ExLog => l !== null) : undefined;
   const lifts = Array.isArray(x['lifts']) ? x['lifts'].map(liftLog).filter((l): l is LiftLog => l !== null) : undefined;
   const prep = Array.isArray(x['prep']) ? x['prep'].map(prepLog).filter((l): l is PrepLog => l !== null) : undefined;
+  const laps = Array.isArray(x['laps']) ? x['laps'].map(lapLog).filter((l): l is LapLog => l !== null).slice(0, 40) : undefined;
   return {
     id: x['id'], day: x['day'], at: num(x['at'], 0, 0), block: x['block'], kind, title: str(x['title'], '', 120), min: num(x['min'], 0, 0, 600),
     rounds: n('rounds', 0, 99), rpe: n('rpe', 1, 10), knee: n('knee', 0, 10), ex, lifts, program: n('program', 1, 99), bookDay: n('bookDay', 0, 20),
     prep, prepMode: typeof x['prepMode'] === 'string' ? x['prepMode'].slice(0, 8) : undefined, trial: n('trial', 60, 3600), pace: n('pace', 60, 3600),
-    score: n('score', 0, 999), steps: n('steps', 0, 200000), stage: n('stage', 0, 20),
+    score: n('score', 0, 999), steps: n('steps', 0, 200000), stage: n('stage', 0, 20), laps,
     mode: typeof x['mode'] === 'string' ? x['mode'].slice(0, 12) : undefined, kicks: typeof x['kicks'] === 'boolean' ? x['kicks'] : undefined,
     note: typeof x['note'] === 'string' ? x['note'].slice(0, 600) : undefined,
   };

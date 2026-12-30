@@ -4,9 +4,11 @@ import { liftById } from '../data/lifts.ts';
 import type { BookDay, BookPack, BookRow } from './book.ts';
 import { buildFeed } from './feed.ts';
 import { correctSet, suggestNext, type Prescription } from './lifting.ts';
-import { liftVariant, planFor } from './plan.ts';
+import { ATH_PLANS, ATH_PROGRAM } from '../data/athletic.ts';
+import { athDay, condPhases, lapSpread, lowerDay, partToolPhases } from './athletic.ts';
+import { liftVariant, planFor, type Block } from './plan.ts';
 import { liftDay } from './ppl.ts';
-import { liftSession } from './session.ts';
+import { athleticSession, liftSession } from './session.ts';
 import { fresh, parse, written } from './store.ts';
 import { addDays } from './time.ts';
 import type { Entry, State } from './types.ts';
@@ -50,8 +52,7 @@ test('the book decides; whatever does not suit the athlete goes to the substitut
 test('the timer goes back and forth inside a superset, with the printed rests', () => {
   const d = liftDay(PACK, base(), TUE, 'push', 0, 20);
   assert.ok(d);
-  const b = planFor(base(), TUE).blocks.find((x) => x.kind === 'lift');
-  assert.ok(b && b.kind === 'lift');
+  const b: Extract<Block, { kind: 'lift' }> = { id: 'tue-push', title: 'Push #1', dose: '', min: 50, book: '', kind: 'lift', split: 'push', variant: 0, program: 20 };
   const tags = liftSession(base(), TUE, b, d).phases.filter((p) => p.tag === 'lift').map((p) => p.title);
   const side = liftById('cable_lateral')?.name, down = liftById('pressdown')?.name;
   assert.deepEqual(tags.slice(6), [side, down, side, down, side, down]);
@@ -66,7 +67,49 @@ test('each kind of day alternates between its two variants, and a day trained ke
   assert.equal(liftVariant(s.log, TUE, 'push'), 0);
   assert.equal(liftVariant(s.log, addDays(TUE, 7), 'push'), 1);
   assert.equal(liftVariant(s.log, addDays(TUE, 7), 'pull'), 0);
-  assert.equal(planFor(s, addDays(TUE, 7)).blocks[1]?.title, 'Push #2');
+  s.log.push(lifted(addDays(TUE, 5), 3, { program: ATH_PROGRAM }));
+  assert.equal(liftVariant(s.log, addDays(TUE, 7), 'push'), 1);
+});
+
+test('the athletic days: every exercise of the pictures is in the library, the pairs go back and forth, Lower takes turns', () => {
+  for (const p of Object.values(ATH_PLANS)) assert.equal(athDay(p.id).rows.length, p.rows.length, p.id);
+  const lower = athDay('lower1');
+  assert.deepEqual(lower.rows.slice(0, 2).map((x) => [x.lift.id, x.superset, x.rx.rest[0]]), [['hang_clean', '1', 30], ['broad_jump', '1', 120]]);
+  assert.equal(lower.rows.find((x) => x.lift.id === 'ghd_raise')?.superset, '');
+  assert.ok(lower.rows.every((x) => x.choices.length === 0 && !x.swapped));
+  const s = base(130);
+  const titles = athleticSession(s, SUN, 'sun-legs', 'lower1').phases.filter((p) => p.tag === 'lift').map((p) => p.title).slice(0, 4);
+  assert.deepEqual(titles, ['Hang Clean', 'Broad Jump', 'Hang Clean', 'Broad Jump']);
+  assert.equal(lowerDay(s.log, SUN), 'lower1');
+  s.log.push(lifted(SUN, 2, { program: ATH_PROGRAM, block: 'sun-legs' }));
+  assert.equal(lowerDay(s.log, SUN), 'lower1');
+  assert.equal(lowerDay(s.log, addDays(SUN, 7)), 'lower2');
+  assert.equal(planFor(s, addDays(SUN, 7)).blocks[1]?.title, 'Lower Body 2');
+  const box = planFor(s, SUN).blocks[1];
+  assert.ok(box && box.kind === 'ath' && box.swap?.includes('niciunul înlocuit'));
+});
+
+test('the running sessions: a 30 s cycle with its window, laps that wait for a tap, kilometres checked for evenness', () => {
+  const s = base();
+  const anaer = condPhases('anaerobic', s.log);
+  const cycles = anaer.filter((p) => p.title === '100 m');
+  assert.equal(cycles.length, 12);
+  assert.ok(cycles.every((p) => p.sec === 30 && p.splits?.map((x) => x.at).join() === '14,17'));
+  assert.deepEqual(anaer.filter((p) => p.tag === 'work' && /s tare/.test(p.title)).map((p) => p.sec), [30, 60, 90, 90, 60, 30]);
+  assert.equal(anaer.filter((p) => p.tag === 'lap').length, 2);
+  const km = partToolPhases('km4', s.log).filter((p) => p.tag === 'lap');
+  assert.equal(km.length, 4);
+  assert.ok(km.every((p) => p.sec === 0 && p.lap?.m === 1000 && !p.splits));
+  s.log.push({ id: 'k', day: MON, at: 5, block: 'sat-aerob', kind: 'cond', title: 'Aerobic', min: 50, laps: [{ name: '1 km', m: 1000, sec: 400 }, { name: '1 km', m: 1000, sec: 410 }] });
+  assert.equal(partToolPhases('km4', s.log).find((p) => p.tag === 'lap')?.splits?.[0]?.at, 203);
+  const speed = condPhases('speed', s.log);
+  assert.equal(speed.filter((p) => p.title === 'Sprint 20 m').length, 9);
+  assert.equal(speed.filter((p) => p.title === 'Sprint 50 m').length, 5);
+  assert.equal(speed.filter((p) => p.tag === 'lap').length, 5);
+  assert.deepEqual(lapSpread([400, 404, 398, 402]), { gap: 6, even: true });
+  assert.equal(lapSpread([380, 420])?.even, false);
+  const back = parse(written(s));
+  assert.deepEqual(back?.log[0]?.laps, s.log[0]?.laps);
 });
 
 test('double progression with the effort: more weight at the top of the range, less after a set past the target', () => {

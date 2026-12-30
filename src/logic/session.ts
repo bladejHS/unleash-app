@@ -1,5 +1,7 @@
 /* What a block or a tool becomes on the timer: a list of phases, each with its seconds, its words and its sounds. The
    player only walks through them. */
+import { athDay, athWarm, condPhases } from './athletic.ts';
+import { ATH_PLANS, type AthDay } from '../data/athletic.ts';
 import { comboById, levelFor, reactCues, roundThemes, THEMES, themeFor, weekCombo, type CallOpts, type ThemeId } from './combos.ts';
 import { workoutById, type WorkoutId } from './exercises.ts';
 import { jumpsGate, kneeSore, runSegments, runStageOf, WARM_SEC, weekIndex, type Block, type Mode } from './plan.ts';
@@ -11,7 +13,7 @@ import { fightRounds } from './stats.ts';
 import { spoken, type DayKey } from './time.ts';
 import type { EntryKind, Split, State, TestId } from './types.ts';
 
-export type Tag = 'ready' | 'work' | 'rest' | 'run' | 'walk' | 'cold' | 'warm' | 'medit' | 'breath' | 'move' | 'set' | 'hold' | 'count' | 'lift' | 'score' | 'trial';
+export type Tag = 'ready' | 'work' | 'rest' | 'run' | 'walk' | 'cold' | 'warm' | 'medit' | 'breath' | 'move' | 'set' | 'hold' | 'count' | 'lift' | 'score' | 'trial' | 'lap';
 export type Calls = 'combo' | 'only' | 'react' | 'feet' | 'rope';
 
 export interface SetInfo { id: string; set: number; of: number; target: number; level: number; time: boolean; perSide: boolean }
@@ -47,6 +49,10 @@ export interface Phase {
   pre?: string;
   /** The last round: the picture of the end is shown. */
   last?: boolean;
+  /** Words said at these seconds: the window of a sprint, the steps of a progressive 400 m. */
+  splits?: Array<{ at: number; say: string }>;
+  /** A stopwatch that starts by itself and stops at a tap: the piece's name and metres (0 for the cones). */
+  lap?: { name: string; m: number };
 }
 
 export interface Session {
@@ -166,6 +172,12 @@ export const rebuildLift = (d: LiftDay): Phase[] => liftPhases(d);
 /** A lifting block with the book open. */
 export function liftSession(s: State, day: DayKey, b: Extract<Block, { kind: 'lift' }>, d: LiftDay): Session {
   return { key: b.id, kind: 'lift', title: b.title, opts: callOpts(s, day), pace: s.settings.pace, min: b.min, phases: liftPhases(d), lift: d, split: b.split, rpe: true, knee: b.split === 'legs' };
+}
+
+/** A day of the athletic program: its warm-up, then the lifting player. */
+export function athleticSession(s: State, day: DayKey, key: string, id: AthDay): Session {
+  const p = ATH_PLANS[id], d = athDay(id);
+  return { key, kind: 'lift', title: p.title, opts: callOpts(s, day), pace: s.settings.pace, min: p.min, phases: [ready(p.warm[0]?.name ?? '', 'Încălzirea, apoi exercițiile în perechi: 1a, apoi 1b, și tot așa.', 5), ...athWarm(id), ...liftPhases(d)], lift: d, rpe: true, knee: id === 'lower1' || id === 'lower2' };
 }
 
 // ---- reps at the four tests
@@ -313,6 +325,8 @@ export function sessionFor(s: State, day: DayKey, b: Block): Session {
       const stage = runStageOf(s);
       return { ...base, kind: 'run', stage, phases: runPhases(stage), rpe: true, knee: true };
     }
+    case 'cond': return { ...base, kind: 'cond', phases: condPhases(b.cond, s.log), rpe: true, knee: true };
+    case 'ath': return athleticSession(s, day, b.id, b.day);
   }
 }
 export const TOOL_NAMES: Record<ToolId, string> = {

@@ -35,7 +35,8 @@ export function feedSession(b: Block): FeedSession | null {
   switch (b.kind) {
     case 'rounds': return { id: b.id, name: b.title, kind: 'rounds', min: b.min, focus: roundsFocus(b.mode, b.focus) };
     case 'intervals': return { id: b.id, name: b.title, kind: 'rounds', min: b.min, focus: 'legs' };
-    case 'lift': case 'workout': return { id: b.id, name: b.title, kind: 'workout', min: b.min };
+    case 'lift': case 'workout': case 'ath': return { id: b.id, name: b.title, kind: 'workout', min: b.min };
+    case 'cond': return { id: b.id, name: b.title, kind: 'run', min: b.min };
     case 'prep': return { id: b.id, name: b.title, kind: b.mode === 'doses' ? 'routine' : 'amrap', min: b.min };
     case 'pace': return { id: b.id, name: b.title, kind: 'run', min: b.min };
     case 'routine': return { id: b.id, name: b.title, kind: 'routine', min: b.min };
@@ -45,7 +46,7 @@ export function feedSession(b: Block): FeedSession | null {
   }
 }
 
-const KIND: Partial<Record<Entry['kind'], FeedKind>> = { rounds: 'rounds', intervals: 'rounds', lift: 'workout', workout: 'workout', routine: 'routine', walk: 'walk', run: 'run', pace: 'run' };
+const KIND: Partial<Record<Entry['kind'], FeedKind>> = { rounds: 'rounds', intervals: 'rounds', lift: 'workout', workout: 'workout', cond: 'run', routine: 'routine', walk: 'walk', run: 'run', pace: 'run' };
 
 function done(e: Entry, plan: Block[]): { session: FeedSession; log: FeedLog } | null {
   const kind = e.kind === 'prep' ? (e.prepMode === 'doses' ? 'routine' : 'amrap') : KIND[e.kind];

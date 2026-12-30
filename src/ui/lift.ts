@@ -37,7 +37,7 @@ export function startLift(b: LiftBlock, day: DayKey): void {
 // ---- the code
 function drawUnlock(): string {
   const b = book.after ? liftOf(book.after) : undefined;
-  return `<div class="title"><div><p class="kicker">Jeff Nippard · The Muscle Ladder</p><h2>Deschide cartea</h2><p>Zilele de sală vin din programele Push/Pull/Legs ale cărții, ținute criptat în aplicație. Scrii codul o singură dată, același ca în RUNG și NUTRIX, și rămâne pe telefon.</p></div></div>
+  return `<div class="title"><div><p class="kicker">Jeff Nippard · The Muscle Ladder</p><h2>Deschide cartea</h2><p>Pașii din carte apar la „Cum se face”, lângă exercițiile pe care le are. Cartea e ținută criptat în aplicație. Scrii codul o singură dată, același ca în RUNG și NUTRIX, și rămâne pe telefon.</p></div></div>
     <label class="field"><span>Codul</span><input type="text" id="book-code" data-input="book-code" value="${esc(book.code)}" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></label>
     ${book.err ? `<p class="hint warn">${esc(book.err)}</p>` : ''}
     <button class="wide" data-act="book-open"${book.busy ? ' disabled' : ''}>${book.busy ? 'Deschid…' : 'Deschid cartea'}</button>

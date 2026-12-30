@@ -2,12 +2,11 @@
    copy of everything. */
 import { savedPack } from '../logic/bookstore.ts';
 import { RULE_NAMES, RULE_NOTES } from '../logic/combos.ts';
-import { jumpsGate, LAND_MAX_KG, programOf } from '../logic/plan.ts';
-import { HEAVY } from '../logic/ppl.ts';
+import { jumpsGate, LAND_MAX_KG } from '../logic/plan.ts';
 import { speedText } from '../logic/prep.ts';
 import { fresh, parse, written } from '../logic/store.ts';
 import { clock } from '../logic/time.ts';
-import type { Auto, Pace, PplPick, Rules, Stance } from '../logic/types.ts';
+import type { Auto, Pace, Rules, Stance } from '../logic/types.ts';
 import { speak, wake } from './audio.ts';
 import { act, adopt, isArmed, state, toast, today, twice, render } from './core.ts';
 import { esc, haptic } from './dom.ts';
@@ -20,28 +19,18 @@ const seg = <T extends string>(act: string, current: T, options: Array<[T, strin
 const toggle = (key: string, on: boolean, label: string, note = ''): string =>
   `<button class="toggle${on ? ' on' : ''}" data-act="flag" data-k="${key}" role="switch" aria-checked="${on}"><span>${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</span><i></i></button>`;
 
-const PPL_TEXT: Record<number, string> = {
-  18: 'programul 18, Push/Pull/Legs pentru începători, 60–90 de minute.',
-  19: 'programul 19, Push/Pull/Legs pentru intermediari și avansați, 60–90 de minute.',
-  20: 'programul 20, Push/Pull/Legs pentru orice nivel, în 45–60 de minute.',
-};
 /** 3:00 to 9:00 in steps of five seconds. */
 const GOALS = Array.from({ length: 73 }, (_, i) => 180 + i * 5);
 
 function gymHtml(): string {
-  const s = state.settings, open = savedPack() !== null, swaps = Object.keys(state.swaps).length;
-  const auto = s.ppl === 'auto', text = PPL_TEXT[programOf(state)] ?? '';
-  const pick = auto ? `Automat: ${text} Încape lângă kickboxing în aceeași zi.` : `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+  const s = state.settings, open = savedPack() !== null;
   return `<section class="panel">
     <h2 class="ph-title">Sala</h2>
-    <div class="field first"><span>Cartea: Jeff Nippard, „The Muscle Ladder”</span>${open
-      ? `<p class="lead first">Deschisă pe telefonul acesta.</p><button class="link" data-act="book-forget">${isArmed('book-forget') ? 'Sigur? Apasă din nou' : 'O închid pe telefonul acesta'}</button>`
-      : '<button class="pill full" data-act="book-unlock">Deschid cartea</button><small class="hint">Fără ea, zilele de sală se fac cu calistenia din UNLEASH.</small>'}</div>
-    <div class="field"><span>Programul</span>${seg<PplPick>('ppl', s.ppl, [['auto', 'Automat'], ['18', '18'], ['19', '19'], ['20', '20']])}<small class="hint">${esc(pick)}</small></div>
-    ${toggle('noAxial', s.noAxial, 'Fără greutate pe spate', 'Genuflexiunile cu bara, hack squat și ridicările de gambe în picioare se înlocuiesc singure.')}
+    <p class="lead first">Zilele de sală vin din programul de atletism din pozele tale: Upper 1 marți, Upper 2 vineri, Lower 1 și Lower 2 duminică, pe rând. Exercițiile sunt cele din poze, fără înlocuiri.</p>
     <div class="field"><span>Cele mai grele gantere: ${s.dbMax} kg</span><div class="chips seg">${[30, 40, 50, 60].map((v) => `<button class="chip${s.dbMax === v ? ' on' : ''}" data-act="dbmax" data-v="${v}">${v}</button>`).join('')}</div><small class="hint">Peste ele, progresul vine din repetări și din coborâri lente.</small></div>
-    <p class="hint">Peste ${HEAVY} kg, tracțiunile trec pe aparatul cu contragreutate, iar exercițiile cu tot corpul pe variantele tipărite lângă ele. Cu genunchiul dureros, fandările și pașii pe bancă se înlocuiesc o săptămână.</p>
-    ${swaps ? `<button class="link" data-act="swaps-reset">Exercițiile alese de mână (${swaps}) se aleg din nou singure</button>` : ''}
+    <div class="field"><span>Cartea: Jeff Nippard, „The Muscle Ladder”</span>${open
+      ? `<p class="lead first">Deschisă pe telefonul acesta: la „Cum se face” apar și pașii din carte, unde îi are.</p><button class="link" data-act="book-forget">${isArmed('book-forget') ? 'Sigur? Apasă din nou' : 'O închid pe telefonul acesta'}</button>`
+      : '<button class="pill full" data-act="book-unlock">Deschid cartea</button><small class="hint">Opțional: adaugă pașii din carte la „Cum se face”.</small>'}</div>
   </section>`;
 }
 

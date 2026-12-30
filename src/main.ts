@@ -5,6 +5,7 @@ import { sessionFor } from './logic/session.ts';
 import { isKey } from './logic/time.ts';
 import { render, setPainter, state, today, toast as say } from './ui/core.ts';
 import { el, esc, fold, glide, haptic, patch, still } from './ui/dom.ts';
+import { athActs } from './ui/athletic.ts';
 import { fightActs, fightHtml } from './ui/fight.ts';
 import { ICON } from './ui/icons.ts';
 import { BOOK_URL, liftActs, liftInputs, startLift } from './ui/lift.ts';
@@ -82,7 +83,7 @@ function toast(text: string, undo: (() => void) | null): void {
 // ---- what a tap does
 type Act = (d: DOMStringMap) => void;
 const ACTS: Record<string, Act> = {
-  ...todayActs, ...walkActs, ...weekActs, ...fightActs, ...mindActs, ...progressActs, ...settingActs, ...startActs, ...playerActs, ...liftActs, ...linkActs,
+  ...todayActs, ...walkActs, ...weekActs, ...fightActs, ...mindActs, ...progressActs, ...settingActs, ...startActs, ...playerActs, ...liftActs, ...linkActs, ...athActs,
   close() { closeSheet(); bar(); },
   start(d) {
     const day = isKey(d['day']) ? d['day'] : today(), b = blockOf(state, day, d['id'] ?? '');

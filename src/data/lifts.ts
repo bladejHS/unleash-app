@@ -2,6 +2,8 @@
    Ladder" and their substitutions, with the cues in the app's own words, the smallest jump in load and what makes one
    wrong for a body (a bar on the back, a deep knee bend, the whole body lifted). `targets` is how much one hard set
    counts for each muscle. */
+import { ATHLETIC_LIFTS } from './athletic.ts';
+
 export type Muscle =
   | 'chest' | 'back' | 'sideDelts' | 'rearDelts' | 'quads' | 'hamstrings' | 'glutes' | 'calves'
   | 'biceps' | 'triceps' | 'abs' | 'traps';
@@ -9,7 +11,8 @@ export type Muscle =
 export type Pattern =
   | 'squat' | 'hinge' | 'hPush' | 'vPush' | 'hPull' | 'vPull'
   | 'kneeExt' | 'kneeFlex' | 'calf' | 'hipExt' | 'abduction'
-  | 'chestIso' | 'latIso' | 'sideDelt' | 'rearDelt' | 'biceps' | 'triceps' | 'tricepsOH' | 'abs' | 'traps';
+  | 'chestIso' | 'latIso' | 'sideDelt' | 'rearDelt' | 'biceps' | 'triceps' | 'tricepsOH' | 'abs' | 'traps'
+  | 'power' | 'core';
 
 export type Equipment = 'barbell' | 'db' | 'cable' | 'machine' | 'bodyweight' | 'pullup' | 'bench';
 
@@ -241,7 +244,7 @@ export const LIFTS: Lift[] = [
     cues: ['Culcat pe o parte, greutatea pe coapsa de sus.', 'Piciorul de sus urcă fără să se rotească.', 'Repetări multe, control.'] }),
 ];
 
-const byId = new Map(LIFTS.map((e) => [e.id, e]));
+const byId = new Map([...LIFTS, ...ATHLETIC_LIFTS].map((e) => [e.id, e]));
 
 export function liftById(id: string): Lift | undefined {
   return byId.get(id);
@@ -263,7 +266,7 @@ export const MUSCLE_NAMES: Record<Muscle, string> = {
 export const MUSCLES: Muscle[] = ['chest', 'back', 'sideDelts', 'rearDelts', 'quads', 'hamstrings', 'glutes', 'calves', 'biceps', 'triceps', 'abs', 'traps'];
 
 /** The empty Olympic bar: a lift done with it cannot weigh less. The EZ and the trap bar come in other weights. */
-const OTHER_BARS = ['ez_curl', 'skull_crusher', 'trapbar_shrug'];
+const OTHER_BARS = ['ez_curl', 'skull_crusher', 'trapbar_shrug', 'trapbar_dl'];
 export const barOf = (e: Lift): number => (e.equipment.includes('barbell') && !OTHER_BARS.includes(e.id) ? 20 : 0);
 
 /** A record with one value per muscle. */
