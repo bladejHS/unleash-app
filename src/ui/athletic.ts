@@ -11,8 +11,8 @@ import { ICON } from './icons.ts';
 import { play } from './player.ts';
 import { closeSheet, openSheet } from './sheet.ts';
 
-const CONDS: CondId[] = ['speed', 'anaerobic', 'aerobic'];
-const PARTS: PartId[] = ['accel', 'maxv', 'cones', 'cycle100', 'pyramid', 'prog400', 'km4', 'thirty'];
+const CONDS: CondId[] = ['speed', 'anaerobic', 'aerobic', 'row'];
+const PARTS: PartId[] = ['accel', 'maxv', 'cones', 'cycle100', 'pyramid', 'prog400', 'km4', 'thirty', 'row10k'];
 const isCond = (x: unknown): x is CondId => CONDS.some((c) => c === x);
 const isPart = (x: unknown): x is PartId => PARTS.some((c) => c === x);
 const isDay = (x: unknown): x is AthDay => ATH_DAYS.some((c) => c === x);
@@ -21,6 +21,7 @@ const COND_TEXT: Record<CondId, string> = {
   speed: 'Accelerații din trei poziții, 5 × 50 m la viteză maximă, 5 trasee cu conuri.',
   anaerobic: '2 × 6 × 100 m pe ciclu de 30 s, piramida 30-60-90, 2 × 400 m progresiv.',
   aerobic: '4 × 1 km la RPE 6–7 cu timpii notați, apoi 8 × 30/30 și respirația la final.',
+  row: '10.000 m la aparatul de ramat, ritm constant, cu încălzire, timpul notat și răcire.',
 };
 const PART_TEXT: Record<PartId, string> = {
   accel: '9 sprinturi de 20 m, câte 3 din fiecare poziție de start, 90–120 s pauză',
@@ -31,6 +32,7 @@ const PART_TEXT: Record<PartId, string> = {
   prog400: '2 × 400 m: 70, 80, 90%, apoi maxim, cu pauză 2 min',
   km4: '4 × 1 km cronometrați, 90 s revenire, verifici cât de constant',
   thirty: '30 s alergare, 30 s jogging lent, de 8 ori',
+  row10k: 'Doar cei 10.000 m, cronometrați, cu vocea la fiecare sfert',
 };
 
 const startCond = (id: CondId, key: string): void => {
@@ -53,7 +55,7 @@ export function athToolsHtml(): string {
   const km = lastLap(state.log, 1000);
   return `<section class="part"><h3>Unelte de atletism</h3>
     <p class="lead">Fiecare sesiune din poze, întreagă sau pe bucăți, și cele patru zile de sală. Ce faci de aici se salvează pe ziua de azi.</p>
-    <ul class="tools">${CONDS.map((c) => tool('cond', c, ICON.timer, COND_NAMES[c], COND_TEXT[c])).join('')}${PARTS.map((p) => tool('part', p, ICON.timer, PART_NAMES[p], p === 'km4' && km ? `${PART_TEXT[p]} · ultima medie ${clock(km)}` : PART_TEXT[p])).join('')}${ATH_DAYS.map((d) => tool('day', d, ICON.plan, ATH_PLANS[d].title, `${ATH_PLANS[d].muscles} · ${ATH_PLANS[d].min} min`)).join('')}</ul>
+    <ul class="tools">${CONDS.map((c) => tool('cond', c, ICON.timer, COND_NAMES[c], COND_TEXT[c])).join('')}${PARTS.filter((p) => p !== 'row10k').map((p) => tool('part', p, ICON.timer, PART_NAMES[p], p === 'km4' && km ? `${PART_TEXT[p]} · ultima medie ${clock(km)}` : PART_TEXT[p])).join('')}${ATH_DAYS.map((d) => tool('day', d, ICON.plan, ATH_PLANS[d].title, `${ATH_PLANS[d].muscles} · ${ATH_PLANS[d].min} min`)).join('')}</ul>
   </section>`;
 }
 
@@ -80,7 +82,7 @@ function daySheet(id: AthDay, start: string): void {
 function condSheet(id: CondId, start: string): void {
   openSheet(() => `<div class="title"><div><p class="kicker">A doua sesiune · ${esc(COND_TEXT[id])}</p><h2>${esc(COND_NAMES[id])}</h2></div></div>
     <ol class="blocks">${COND_PARTS[id].map((p, i) => `<li class="block"><span class="idx" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span><div class="bl-text"><b>${esc(PART_NAMES[p])}</b><small>${esc(PART_TEXT[p])}</small></div><button class="play" data-act="ath-tool" data-k="part" data-v="${p}" aria-label="Doar partea asta: ${esc(PART_NAMES[p])}">${ICON.play}</button></li>`).join('')}</ol>
-    <p class="hint">Încălzirea și răcirea sunt în cronometru. Pe pistă sau pe un teren plat; vocea îți spune pozițiile, pauzele și timpii. Pentru o singură parte, apasă pe ea.</p>
+    <p class="hint">${id === 'row' ? 'Încălzirea și răcirea sunt în cronometru. Pe aparatul de ramat, cu monitorul pe 10.000 m; vocea îți spune sferturile.' : 'Încălzirea și răcirea sunt în cronometru. Pe pistă sau pe un teren plat; vocea îți spune pozițiile, pauzele și timpii. Pentru o singură parte, apasă pe ea.'}</p>
     ${start}`);
 }
 

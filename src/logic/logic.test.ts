@@ -63,7 +63,8 @@ test('landings: unknown weight, 120 kg and a sore knee hold them; the settings d
 test('the week follows the book, with the swaps said', () => {
   const heavy = base((s) => { s.profile.weightKg = 130; });
   const thu = planFor(heavy, addDays(MON, 3));
-  assert.equal(thu.blocks.length, 3);
+  assert.equal(thu.blocks.length, 4);
+  assert.equal(thu.blocks[3]?.id, 'thu-row');
   const rope = thu.blocks[0];
   assert.ok(rope && rope.kind === 'rounds');
   assert.equal(rope.mode, 'feet');

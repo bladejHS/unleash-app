@@ -149,9 +149,9 @@ function athBlock(id: string, day: AthDay, book: string): Block {
   const p = ATH_PLANS[day];
   return { id, title: p.title, dose: `${p.min} min`, min: p.min, book, kind: 'ath', day, swap: ATH_SWAP };
 }
-const COND_MIN: Record<CondId, number> = { speed: 60, anaerobic: 45, aerobic: 55 };
-function condBlock(id: string, cond: CondId): Block {
-  return { id, title: COND_NAMES[cond], dose: condDose(cond), min: COND_MIN[cond], book: '', kind: 'cond', cond, swap: 'A doua sesiune a zilei, din programul de atletism din pozele tale. Las cel puțin 4–6 ore între cele două sesiuni.' };
+const COND_MIN: Record<CondId, number> = { speed: 60, anaerobic: 45, aerobic: 55, row: 55 };
+function condBlock(id: string, cond: CondId, swap = 'A doua sesiune a zilei, din programul de atletism din pozele tale. Las cel puțin 4–6 ore între cele două sesiuni.'): Block {
+  return { id, title: COND_NAMES[cond], dose: condDose(cond), min: COND_MIN[cond], book: '', kind: 'cond', cond, swap };
 }
 
 // ---- the kilometre, from the second block
@@ -221,6 +221,7 @@ export function planFor(s: State, day: DayKey): PlanDay {
             : rounds('thu-rope', 'Footwork Rounds', 5, 180, 60, null, 'feet', '5 × 3 min jumping rope', `În loc de coardă, pași de luptă pe sol, fără aterizări. ${gate.why}`),
           rounds('thu-shadow', 'Shadow Kickboxing', 3, 180, rest, 'combo', 'shadow', '3 × 3 min shadow boxing'),
           rounds('thu-bag', 'Heavy Bag', 10, 180, rest, 'power', 'bag', '10 × 3 min heavy bag training'),
+          condBlock('thu-row', 'row', 'Adăugat la cererea ta: 10.000 m la aparatul de ramat, în ritm constant, cu timpul notat. Fără impact pe genunchi.'),
         ],
       };
     }

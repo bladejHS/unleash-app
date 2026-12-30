@@ -7,8 +7,8 @@ import type { Phase } from './session.ts';
 import { clock, type DayKey } from './time.ts';
 import type { Entry } from './types.ts';
 
-export type CondId = 'speed' | 'anaerobic' | 'aerobic';
-export type PartId = 'accel' | 'maxv' | 'cones' | 'cycle100' | 'pyramid' | 'prog400' | 'km4' | 'thirty';
+export type CondId = 'speed' | 'anaerobic' | 'aerobic' | 'row';
+export type PartId = 'accel' | 'maxv' | 'cones' | 'cycle100' | 'pyramid' | 'prog400' | 'km4' | 'thirty' | 'row10k';
 
 // ---- the lifting days
 const restText = ([a, b]: [number, number]): string => {
@@ -56,19 +56,24 @@ export function lowerDay(log: Entry[], day: DayKey): AthDay {
 }
 
 // ---- the running sessions
-export const COND_NAMES: Record<CondId, string> = { speed: 'Speed', anaerobic: 'Anaerobic Conditioning', aerobic: 'Aerobic Conditioning' };
+export const COND_NAMES: Record<CondId, string> = { speed: 'Speed', anaerobic: 'Anaerobic Conditioning', aerobic: 'Aerobic Conditioning', row: 'Row 10,000 m' };
 export const PART_NAMES: Record<PartId, string> = {
   accel: 'Accelerații 20 m', maxv: 'Viteză maximă 5 × 50 m', cones: 'Conuri: schimbări de direcție', cycle100: '100 m pe ciclu de 30 s',
-  pyramid: 'Piramida 30-60-90', prog400: '400 m progresiv', km4: '4 × 1 km constant', thirty: '30/30 × 8',
+  pyramid: 'Piramida 30-60-90', prog400: '400 m progresiv', km4: '4 × 1 km constant', thirty: '30/30 × 8', row10k: 'Ramat 10.000 m',
 };
-export const COND_PARTS: Record<CondId, PartId[]> = { speed: ['accel', 'maxv', 'cones'], anaerobic: ['cycle100', 'pyramid', 'prog400'], aerobic: ['km4', 'thirty'] };
+export const COND_PARTS: Record<CondId, PartId[]> = { speed: ['accel', 'maxv', 'cones'], anaerobic: ['cycle100', 'pyramid', 'prog400'], aerobic: ['km4', 'thirty'], row: ['row10k'] };
 
 const move = (title: string, sec: number, cue: string, sub = 'Încălzirea'): Phase => ({ tag: 'move', sec, title, sub, cue, say: title, lang: 'en' });
 const onMark = (sub: string, cue: string, sec = 5): Phase => ({ tag: 'ready', sec, title: 'Pe poziție', sub, cue, say: 'Pe poziție', lang: 'ro' });
 const pause = (sec: number, sub: string, cue?: string): Phase => ({ tag: 'rest', sec, title: 'Pauză', sub, ...(cue ? { cue } : {}) });
 const jog = (sec: number, sub: string): Phase => ({ tag: 'walk', sec, title: 'Jogging lent', sub, cue: 'Alergare foarte ușoară sau mers vioi: respirația revine.', say: 'Lent', lang: 'ro' });
 
+const ROW_WARM: Phase[] = [
+  move('Easy Row', 300, 'Ramat ușor, 18–20 de trageri pe minut: picioare, apoi spate, apoi brațe; la întoarcere invers.'),
+  move('Build-Ups', 120, 'Trei accelerări de câte 20 de trageri, fiecare puțin mai tare, apoi ușor.'),
+];
 const WARM: Record<CondId, Phase[]> = {
+  row: ROW_WARM,
   speed: [
     move('Mobility', 180, 'Șolduri, glezne și coloana toracică: balansuri de picioare, rotații, fandări cu rotație.'),
     move('Activation', 120, 'Punți pentru fesieri, fandări laterale, ridicări pe vârfuri. Corpul cald, nu obosit.'),
@@ -88,6 +93,10 @@ const WARM: Record<CondId, Phase[]> = {
   ],
 };
 const COOL: Record<CondId, Phase[]> = {
+  row: [
+    { tag: 'move', sec: 180, title: 'Easy Row', sub: 'Răcirea', cue: 'Ramat foarte ușor, respirația revine.', say: 'Gata. Ramat ușor', lang: 'ro' },
+    { tag: 'move', sec: 120, title: 'Stretch', sub: 'Răcirea', cue: 'Femurali, fesieri și spatele de sus: câte 30 de secunde, fără grabă.', sides: true },
+  ],
   speed: [{ tag: 'walk', sec: 180, title: 'Mers', sub: 'Revii', say: 'Gata. Mers ușor', lang: 'ro' }],
   anaerobic: [{ tag: 'walk', sec: 300, title: 'Mers', sub: 'Revii', say: 'Gata. Mers ușor', lang: 'ro' }],
   aerobic: [
@@ -180,6 +189,14 @@ function partPhases(id: PartId, log: Entry[]): Phase[] {
       }
       return out;
     }
+    case 'row10k': {
+      const est = lastLap(log, 10000);
+      const marks = [2500, 5000, 7500];
+      const splits = est ? marks.map((m) => ({ at: Math.round((est * m) / 10000), say: `${m === 5000 ? 'Jumătate' : `${m} de metri`}, după ritmul de data trecută` })) : [10, 20, 30, 40, 50].map((m) => ({ at: m * 60, say: `${m} de minute` }));
+      out.push({ tag: 'ready', sec: 10, title: 'La aparat', sub: '10.000 m', cue: 'Tălpile prinse, monitorul pe 10.000 m. Pornești ramatul și apeși Start odată cu el.', say: 'La aparat', lang: 'ro' });
+      out.push({ tag: 'lap', sec: 0, title: '10.000 m', sub: 'Ritm constant · RPE 6–7', cue: est ? `Data trecută: ${clock(est)} (${clock(Math.round(est / 20))} la 500 m). Ține același ritm la 500 m pe tot drumul. Apeși Gata când monitorul arată 10.000 m.` : 'Ritm pe care îl poți ține 40–50 de minute: 20–24 de trageri pe minut, același timp la 500 m pe tot drumul. Apeși Gata când monitorul arată 10.000 m.', lap: { name: '10.000 m', m: 10000 }, bell: true, splits });
+      return out;
+    }
     case 'thirty':
       for (let k = 0; k < 8; k++) {
         out.push({ tag: 'work', sec: 30, title: 'Alergare', sub: `${k + 1} din 8 · RPE 7–8`, cue: 'Alert, dar nu sprint: un ritm pe care îl repeți de opt ori.', bell: true, ...(k === 7 ? { last: true } : {}) });
@@ -206,7 +223,7 @@ export function partToolPhases(id: PartId, log: Entry[]): Phase[] {
   return [{ tag: 'ready', sec: 10, title: 'Pregătește-te', sub: PART_NAMES[id], cue: 'Încălzit? Dacă nu, întâi 10 minute de alergare ușoară și câteva accelerări.' }, ...partPhases(id, log)];
 }
 
-export const minutesOf = (phases: Phase[]): number => Math.round(phases.reduce((t, p) => t + (p.sec || (p.lap ? (p.lap.m >= 1000 ? 360 : p.lap.m >= 400 ? 110 : 20) : 0)), 0) / 60);
+export const minutesOf = (phases: Phase[]): number => Math.round(phases.reduce((t, p) => t + (p.sec || (p.lap ? (p.lap.m >= 10000 ? 2700 : p.lap.m >= 1000 ? 360 : p.lap.m >= 400 ? 110 : 20) : 0)), 0) / 60);
 
 /** How even the kilometres were: the gap between the fastest and the slowest. */
 export function lapSpread(secs: number[]): { gap: number; even: boolean } | null {
