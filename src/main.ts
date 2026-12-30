@@ -125,6 +125,10 @@ document.addEventListener('change', (ev) => {
 });
 document.addEventListener('input', (ev) => { const x = ev.target; if (x instanceof HTMLInputElement || x instanceof HTMLTextAreaElement) INPUTS[x.dataset['input'] ?? '']?.(x.value); });
 document.addEventListener('submit', (ev) => { ev.preventDefault(); const form = ev.target; if (form instanceof HTMLFormElement) FORMS[form.dataset['form'] ?? '']?.(form); });
+// Safari ignores user-scalable=no; its pinch gesture has to be stopped by hand
+for (const name of ['gesturestart', 'gesturechange']) document.addEventListener(name, (ev) => ev.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (ev) => { if (ev.touches.length > 1) ev.preventDefault(); }, { passive: false });
+
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape' && isOpen()) { closeSheet(); bar(); }
   if (ev.key === 'Enter' && ev.target instanceof HTMLInputElement && !ev.target.form) ev.target.blur();
