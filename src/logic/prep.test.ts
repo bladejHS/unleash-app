@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { planFor } from './plan.ts';
-import { blockAt, doses, easyKmh, kmh, legsDose, legsText, maxOf, mondayPrep, PACE_TABLE, paceFrom, pieceSec, racePace, speedText, sundayRun } from './prep.ts';
+import { blockAt, doses, isDeload, easyKmh, kmh, legsDose, legsText, maxOf, mondayPrep, PACE_TABLE, paceFrom, pieceSec, racePace, speedText, sundayRun } from './prep.ts';
 import { sessionFor } from './session.ts';
 import { fresh } from './store.ts';
 import { addDays } from './time.ts';
@@ -14,13 +14,15 @@ const tested = (s: State, day: string, test: TestId, value: number) => { s.tests
 const logged = (day: string, more: Partial<Entry>): Entry => ({ id: `e${n++}`, day, at: n, block: 'x', kind: 'prep', title: 'x', min: 10, ...more });
 const maxima = (s: State, day: string) => { tested(s, day, 'squats', 40); tested(s, day, 'situps', 30); tested(s, day, 'pushups', 20); tested(s, day, 'pullups', 5); };
 
-test('blocks of four weeks from the Monday of the first week', () => {
+test('blocks of five weeks from the Monday of the first week: four that progress, then the deload', () => {
   const s = base();
-  assert.deepEqual(blockAt(s, MON), { n: 1, week: 1, from: MON, to: addDays(MON, 27) });
+  assert.deepEqual(blockAt(s, MON), { n: 1, week: 1, from: MON, to: addDays(MON, 34) });
   assert.equal(blockAt(s, addDays(MON, 6)).week, 1);
   assert.equal(blockAt(s, addDays(MON, 7)).week, 2);
   assert.equal(blockAt(s, addDays(MON, 27)).week, 4);
-  assert.deepEqual([blockAt(s, addDays(MON, 28)).n, blockAt(s, addDays(MON, 28)).week], [2, 1]);
+  assert.equal(blockAt(s, addDays(MON, 28)).week, 5);
+  assert.deepEqual([isDeload(s, addDays(MON, 27)), isDeload(s, addDays(MON, 28)), isDeload(s, addDays(MON, 34)), isDeload(s, addDays(MON, 35))], [false, true, true, false]);
+  assert.deepEqual([blockAt(s, addDays(MON, 35)).n, blockAt(s, addDays(MON, 35)).week], [2, 1]);
   s.born = addDays(MON, 3);
   assert.equal(blockAt(s, addDays(MON, 7)).week, 2);
 });
@@ -37,11 +39,11 @@ test('Monday: the first test, then the chain at a rising share of the maximum, t
   assert.equal(mondayPrep(s, addDays(MON, 14)).test, false);
   assert.equal(mondayPrep(s, addDays(MON, 21)).test, true);
   tested(s, addDays(MON, 21), 'pushups', 30);
-  const b2 = mondayPrep(s, addDays(MON, 28));
+  const b2 = mondayPrep(s, addDays(MON, 35));
   assert.ok(!b2.test);
   assert.deepEqual([b2.share, b2.pause], [0.7, 60]);
   assert.equal(b2.moves.find((m) => m.test === 'pushups')?.reps, 21);
-  const b3 = mondayPrep(s, addDays(MON, 63));
+  const b3 = mondayPrep(s, addDays(MON, 77));
   assert.ok(!b3.test);
   assert.equal(b3.share, 0.85);
 });
@@ -69,21 +71,21 @@ test('the kilometre: the jog in block 1, the first test at its end, the pieces a
   const first = sundayRun(s, addDays(MON, 27));
   assert.ok(!first.base && first.test);
   tested(s, addDays(MON, 27), 'run1k', 360);
-  const w1 = sundayRun(s, addDays(MON, 34));
+  const w1 = sundayRun(s, addDays(MON, 41));
   assert.ok(!w1.base && !w1.test);
   assert.deepEqual(w1.legs, PACE_TABLE[0]?.[0]?.legs);
   assert.equal(w1.per1k, 342);
   s.settings.runGoal = 250;
-  assert.equal(racePace(s, addDays(MON, 34)), 331, 'never more than 8% past the test');
+  assert.equal(racePace(s, addDays(MON, 41)), 331, 'never more than 8% past the test');
   s.settings.runGoal = 340;
-  assert.equal(racePace(s, addDays(MON, 34)), 340);
+  assert.equal(racePace(s, addDays(MON, 41)), 340);
   s.settings.runGoal = null;
-  s.log.push(logged(addDays(MON, 34), { kind: 'pace', rpe: 10, pace: 342, rounds: 8 }));
-  assert.equal(racePace(s, addDays(MON, 41)), 352, 'pieces at the limit: 3% slower');
-  const w4 = sundayRun(s, addDays(MON, 55));
+  s.log.push(logged(addDays(MON, 41), { kind: 'pace', rpe: 10, pace: 342, rounds: 8 }));
+  assert.equal(racePace(s, addDays(MON, 48)), 352, 'pieces at the limit: 3% slower');
+  const w4 = sundayRun(s, addDays(MON, 62));
   assert.ok(!w4.base && w4.test);
   assert.equal(w4.per1k, 349);
-  assert.deepEqual(sundayRun(s, addDays(MON, 62 + 7 * 4)).base, false);
+  assert.deepEqual(sundayRun(s, addDays(MON, 83)).base, false);
   assert.equal(pieceSec(300, 200), 60);
   assert.equal(paceFrom(300, null), 285);
   assert.equal(legsText([100, 100]), '2 × 100 m');
@@ -93,8 +95,8 @@ test('the kilometre: the jog in block 1, the first test at its end, the pieces a
 test('a sore knee moves the pieces to the bike, and NUTRIX reads them as intervals', () => {
   const s = base();
   tested(s, addDays(MON, 27), 'run1k', 360);
-  s.log.push(logged(addDays(MON, 33), { kind: 'rounds', knee: 6 }));
-  const b = planFor(s, addDays(MON, 34)).blocks[0];
+  s.log.push(logged(addDays(MON, 40), { kind: 'rounds', knee: 6 }));
+  const b = planFor(s, addDays(MON, 41)).blocks[0];
   assert.ok(b && b.kind === 'pace' && b.bike);
   assert.match(b.title, /Interval/);
 });
@@ -116,14 +118,14 @@ test('the timer: the test has two minutes and a count for each, pull-ups without
   assert.deepEqual(c.phases.map((p) => p.tag), ['score', 'rest', 'score', 'rest', 'score', 'rest', 'score']);
   assert.ok(c.phases.filter((p) => p.tag === 'rest').every((p) => p.sec === 45));
   tested(s, addDays(MON, 27), 'run1k', 360);
-  const run = planFor(s, addDays(MON, 34)).blocks[0];
+  const run = planFor(s, addDays(MON, 41)).blocks[0];
   assert.ok(run && run.kind === 'pace');
-  const r = sessionFor(s, addDays(MON, 34), run);
+  const r = sessionFor(s, addDays(MON, 41), run);
   assert.equal(r.phases.filter((p) => p.tag === 'work').length, 8);
   assert.ok(r.phases.filter((p) => p.tag === 'work').every((p) => p.sec === 34 && p.half));
-  const trial = planFor(s, addDays(MON, 55)).blocks[0];
+  const trial = planFor(s, addDays(MON, 62)).blocks[0];
   assert.ok(trial && trial.kind === 'pace');
-  assert.equal(sessionFor(s, addDays(MON, 55), trial).phases.filter((p) => p.tag === 'trial').length, 1);
+  assert.equal(sessionFor(s, addDays(MON, 62), trial).phases.filter((p) => p.tag === 'trial').length, 1);
 });
 
 test('every pace also comes as the speed to set on the treadmill, and the timer says it before each piece', () => {
@@ -136,15 +138,52 @@ test('every pace also comes as the speed to set on the treadmill, and the timer 
   assert.equal(legsDose([600, 400, 400], 353), '600 + 400 + 400 m la 10,2 km/h');
   const s = base();
   tested(s, addDays(MON, 27), 'run1k', 372);
-  const run = planFor(s, addDays(MON, 34)).blocks[0];
+  const run = planFor(s, addDays(MON, 41)).blocks[0];
   assert.ok(run && run.kind === 'pace');
   assert.match(run.dose, /la 10,2 km\/h/);
   assert.match(run.swap ?? '', /7 km\/h/);
-  const phases = sessionFor(s, addDays(MON, 34), run).phases;
+  const phases = sessionFor(s, addDays(MON, 41), run).phases;
   assert.ok(phases.filter((p) => p.tag === 'work').every((p) => p.sub.includes('10,2 km/h')));
   assert.equal(phases.filter((p) => p.pre === 'Crește viteza la 10,2').length, 8, 'before the first piece and in every walk between');
   assert.ok(phases.some((p) => p.tag === 'run' && p.sub.includes('7 km/h')));
-  const trial = planFor(s, addDays(MON, 55)).blocks[0];
+  const trial = planFor(s, addDays(MON, 62)).blocks[0];
   assert.ok(trial && trial.kind === 'pace');
-  assert.match(sessionFor(s, addDays(MON, 55), trial).phases.find((p) => p.tag === 'trial')?.sub ?? '', /ținta 10 km\/h/);
+  assert.match(sessionFor(s, addDays(MON, 62), trial).phases.find((p) => p.tag === 'trial')?.sub ?? '', /ținta 10 km\/h/);
+});
+
+test('the deload week: half the volume on the whole plan, the same weights, no test', () => {
+  const s = base();
+  maxima(s, MON);
+  const d = addDays(MON, 28);
+  const chain = mondayPrep(s, d);
+  assert.ok(!chain.test);
+  assert.deepEqual([chain.share, chain.pause], [0.5, 60]);
+  const mon = planFor(s, d), monBefore = planFor(s, addDays(MON, 21));
+  assert.match(mon.tips[0] ?? '', /deload/);
+  const rounds = (p: typeof mon, id: string) => { const b = p.blocks.find((x) => x.id === id); return b && b.kind === 'rounds' ? b.rounds : 0; };
+  assert.deepEqual([rounds(monBefore, 'mon-bag'), rounds(mon, 'mon-bag')], [5, 3]);
+  const thu = planFor(s, addDays(MON, 31)), thuBefore = planFor(s, addDays(MON, 24));
+  assert.deepEqual([rounds(thuBefore, 'thu-bag'), rounds(thu, 'thu-bag')], [10, 5]);
+  const row = thu.blocks.find((x) => x.id === 'thu-row');
+  assert.ok(row && row.kind === 'cond');
+  assert.equal(row.dose, 'Ramat 5.000 m');
+  const rowLap = sessionFor(s, addDays(MON, 31), row).phases.find((p) => p.tag === 'lap');
+  assert.equal(rowLap?.lap?.m, 5000);
+  const tue = planFor(s, addDays(MON, 29)), tueBefore = planFor(s, addDays(MON, 22));
+  const ath = tue.blocks.find((x) => x.kind === 'ath'), athBefore = tueBefore.blocks.find((x) => x.kind === 'ath');
+  assert.ok(ath && athBefore);
+  const full = sessionFor(s, addDays(MON, 22), athBefore).lift, half = sessionFor(s, addDays(MON, 29), ath).lift;
+  assert.ok(full && half);
+  half.rows.forEach((r, i) => assert.equal(r.sets, Math.max(1, Math.ceil((full.rows[i]?.sets ?? 0) / 2))));
+  assert.ok(ath.min < athBefore.min);
+  const z2 = tue.blocks.find((x) => x.id === 'tue-z2');
+  assert.ok(z2 && z2.kind === 'cond');
+  assert.ok(sessionFor(s, addDays(MON, 29), z2).phases.some((p) => p.tag === 'work' && p.sec === 1200));
+  const speed = mon.blocks.find((x) => x.id === 'mon-speed');
+  assert.ok(speed && speed.kind === 'cond');
+  assert.ok(!speed.dose.includes('Conuri'));
+  tested(s, addDays(MON, 27), 'run1k', 360);
+  assert.deepEqual(sundayRun(s, addDays(MON, 34)), { base: true });
+  assert.equal(doses(s, addDays(MON, 33)).find((x) => x.move.test === 'pushups')?.sets, 2);
+  assert.equal(planFor(s, addDays(MON, 35)).tips[0]?.includes('deload'), false);
 });

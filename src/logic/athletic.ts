@@ -18,8 +18,9 @@ const restText = ([a, b]: [number, number]): string => {
 };
 const repsText = ([a, b]: [number, number]): string => (a === b ? String(a) : `${a}–${b}`);
 
-/** A day of the program, ready for the lifting player: the rows in order, the pairs kept together. */
-export function athDay(id: AthDay): LiftDay {
+/** A day of the program, ready for the lifting player: the rows in order, the pairs kept together; in a deload week
+ *  half the sets of every row, at the same weights. */
+export function athDay(id: AthDay, half = false): LiftDay {
   const p = ATH_PLANS[id], groups = new Map<string, number>();
   for (const r of p.rows) { const n = r.pair.replace(/\D/g, ''); groups.set(n, (groups.get(n) ?? 0) + 1); }
   const rows = p.rows.flatMap((r, row): LiftPlan[] => {
@@ -27,13 +28,16 @@ export function athDay(id: AthDay): LiftDay {
     if (!lift) return [];
     const n = r.pair.replace(/\D/g, '');
     return [{
-      row, key: `ath:${id}:${row}`, lift, printed: lift.name, sets: r.sets, repsText: r.text ?? repsText(r.reps), early: String(r.rpe[0]), last: String(r.rpe[1]), restText: restText(r.rest),
+      row, key: `ath:${id}:${row}`, lift, printed: lift.name, sets: half ? Math.max(1, Math.ceil(r.sets / 2)) : r.sets, repsText: r.text ?? repsText(r.reps), early: String(r.rpe[0]), last: String(r.rpe[1]), restText: restText(r.rest),
       rx: { reps: r.reps, earlyRpe: r.rpe[0], lastRpe: r.rpe[1], rest: r.rest, warmups: lift.tier === 'primary' ? 2 : 0 },
       tech: null, superset: (groups.get(n) ?? 0) > 1 ? n : '', swapped: '', byHand: false, choices: [], pair: r.pair, ...(r.side ? { side: true } : {}),
     }];
   });
   return { program: ATH_PROGRAM, bookDay: athIndex(id), name: p.title, time: `${p.min} min`, rows, skipped: [] };
 }
+
+/** A lifting day at half the sets: the warm-up stays whole. */
+export const athHalfMin = (min: number): number => Math.round(min * 0.6);
 
 /** The warm-up of a lifting day, before its first set. */
 export const athWarm = (id: AthDay): Phase[] => ATH_PLANS[id].warm.map((w, i, all): Phase => ({ tag: 'move', sec: w.sec, title: w.name, sub: `Încălzirea · ${i + 1} din ${all.length}`, cue: w.cue, say: w.name, lang: 'en' }));
@@ -134,7 +138,7 @@ const CONES = [
   { name: 'Zig-Zag', cue: 'Cinci conuri în zig-zag la 5 m: frânezi scurt la fiecare con, cu centrul de greutate jos, și pleci în noua direcție.' },
 ];
 
-function partPhases(id: PartId, log: Entry[]): Phase[] {
+function partPhases(id: PartId, log: Entry[], half = false): Phase[] {
   const out: Phase[] = [];
   switch (id) {
     case 'accel':
@@ -197,17 +201,18 @@ function partPhases(id: PartId, log: Entry[]): Phase[] {
       return out;
     }
     case 'row10k': {
-      const est = lastLap(log, 10000);
-      const marks = [2500, 5000, 7500];
-      const splits = est ? marks.map((m) => ({ at: Math.round((est * m) / 10000), say: `${m === 5000 ? 'Jumătate' : `${m} de metri`}, după ritmul de data trecută` })) : [10, 20, 30, 40, 50].map((m) => ({ at: m * 60, say: `${m} de minute` }));
-      out.push({ tag: 'ready', sec: 10, title: 'La aparat', sub: '10.000 m', cue: 'Tălpile prinse, monitorul pe 10.000 m. Pornești ramatul și apeși Start odată cu el.', say: 'La aparat', lang: 'ro' });
-      out.push({ tag: 'lap', sec: 0, title: '10.000 m', sub: 'Ritm constant · RPE 6–7', cue: est ? `Data trecută: ${clock(est)} (${clock(Math.round(est / 20))} la 500 m). Ține același ritm la 500 m pe tot drumul. Apeși Gata când monitorul arată 10.000 m.` : 'Ritm pe care îl poți ține 40–50 de minute: 20–24 de trageri pe minut, același timp la 500 m pe tot drumul. Apeși Gata când monitorul arată 10.000 m.', lap: { name: '10.000 m', m: 10000 }, bell: true, splits });
+      const total = half ? 5000 : 10000, label = half ? '5.000 m' : '10.000 m', full = lastLap(log, 10000);
+      const est = half ? (full ? Math.round(full / 2) : lastLap(log, 5000)) : full;
+      const marks = [total / 4, total / 2, (total * 3) / 4];
+      const splits = est ? marks.map((m) => ({ at: Math.round((est * m) / total), say: `${m === total / 2 ? 'Jumătate' : `${m} de metri`}, după ritmul de data trecută` })) : (half ? [10, 20] : [10, 20, 30, 40, 50]).map((m) => ({ at: m * 60, say: `${m} de minute` }));
+      out.push({ tag: 'ready', sec: 10, title: 'La aparat', sub: label, cue: `Tălpile prinse, monitorul pe ${label}. Pornești ramatul și apeși Start odată cu el.`, say: 'La aparat', lang: 'ro' });
+      out.push({ tag: 'lap', sec: 0, title: label, sub: half ? 'Deload · ritm ușor' : 'Ritm constant · RPE 6–7', cue: est ? `Ritmul de data trecută: ${clock(Math.round(est / (total / 500)))} la 500 m. ${half ? 'Săptămâna de deload: același ritm sau puțin mai lent, doar jumătate din distanță.' : 'Ține același ritm la 500 m pe tot drumul.'} Apeși Gata când monitorul arată ${label}.` : `Ritm pe care îl poți ține ${half ? '20–25' : '40–50'} de minute: 20–24 de trageri pe minut, același timp la 500 m pe tot drumul. Apeși Gata când monitorul arată ${label}.`, lap: { name: label, m: total }, bell: true, splits });
       return out;
     }
     case 'z2run': {
       // the talk test is the measure that needs no watch; a heart-rate number would depend on the runner's own maximum
-      const checks = [10, 20, 30].map((m) => ({ at: m * 60, say: `${m} de minute. Poți vorbi în propoziții întregi? Dacă nu, mai încet sau mergi un minut.` }));
-      out.push({ tag: 'work', sec: 2400, title: 'Zona 2', sub: '40 min · ritm de conversație', cue: 'Atât de încet încât poți vorbi în propoziții întregi, respirând pe nas cât se poate. Dacă respirația se întețește, încetinești sau mergi vioi un minut: contează timpul petrecut ușor, nu viteza. Pe bandă: viteza la care vorbești liniștit, 1% înclinare.', bell: true, half: true, splits: checks, last: true });
+      const min = half ? 20 : 40, checks = (half ? [10] : [10, 20, 30]).map((m) => ({ at: m * 60, say: `${m} de minute. Poți vorbi în propoziții întregi? Dacă nu, mai încet sau mergi un minut.` }));
+      out.push({ tag: 'work', sec: min * 60, title: 'Zona 2', sub: `${min} min · ritm de conversație${half ? ' · deload' : ''}`, cue: 'Atât de încet încât poți vorbi în propoziții întregi, respirând pe nas cât se poate. Dacă respirația se întețește, încetinești sau mergi vioi un minut: contează timpul petrecut ușor, nu viteza. Pe bandă: viteza la care vorbești liniștit, 1% înclinare.', bell: true, half: true, splits: checks, last: true });
       return out;
     }
     case 'thirty':
@@ -221,12 +226,15 @@ function partPhases(id: PartId, log: Entry[]): Phase[] {
 
 const BETWEEN: Partial<Record<PartId, string>> = { maxv: 'Urmează viteza maximă', cones: 'Urmează conurile', pyramid: 'Urmează piramida', prog400: 'Urmează 2 × 400 m progresiv', thirty: 'Urmează 8 × 30/30' };
 
+/** The parts of a session; in a deload week the first half of them, and the single-part ones at half the length. */
+export const partsOf = (id: CondId, half = false): PartId[] => (half ? COND_PARTS[id].slice(0, Math.ceil(COND_PARTS[id].length / 2)) : COND_PARTS[id]);
+
 /** A whole running session: warm-up, its parts with a rest between them, the cool-down. */
-export function condPhases(id: CondId, log: Entry[]): Phase[] {
-  const out: Phase[] = [{ tag: 'ready', sec: 10, title: 'Pregătește-te', sub: COND_NAMES[id], cue: 'Întâi încălzirea, apoi fiecare parte cu pauza ei. Ecranul îți spune ce urmează.' }, ...WARM[id]];
-  COND_PARTS[id].forEach((part, i) => {
+export function condPhases(id: CondId, log: Entry[], half = false): Phase[] {
+  const out: Phase[] = [{ tag: 'ready', sec: 10, title: 'Pregătește-te', sub: half ? `${COND_NAMES[id]} · deload` : COND_NAMES[id], cue: half ? 'Săptămâna de deload: jumătate din volum. Întâi încălzirea, apoi părțile, fără să forțezi.' : 'Întâi încălzirea, apoi fiecare parte cu pauza ei. Ecranul îți spune ce urmează.' }, ...WARM[id]];
+  partsOf(id, half).forEach((part, i) => {
     if (i > 0) out.push(pause(180, BETWEEN[part] ?? PART_NAMES[part], 'Trei minute între părți: mers ușor și apă.'));
-    out.push(...partPhases(part, log));
+    out.push(...partPhases(part, log, half));
   });
   return [...out, ...COOL[id]];
 }
@@ -236,7 +244,7 @@ export function partToolPhases(id: PartId, log: Entry[]): Phase[] {
   return [{ tag: 'ready', sec: 10, title: 'Pregătește-te', sub: PART_NAMES[id], cue: 'Încălzit? Dacă nu, întâi 10 minute de alergare ușoară și câteva accelerări.' }, ...partPhases(id, log)];
 }
 
-export const minutesOf = (phases: Phase[]): number => Math.round(phases.reduce((t, p) => t + (p.sec || (p.lap ? (p.lap.m >= 10000 ? 2700 : p.lap.m >= 1000 ? 360 : p.lap.m >= 400 ? 110 : 20) : 0)), 0) / 60);
+export const minutesOf = (phases: Phase[]): number => Math.round(phases.reduce((t, p) => t + (p.sec || (p.lap ? (p.lap.m >= 10000 ? 2700 : p.lap.m >= 5000 ? 1350 : p.lap.m >= 1000 ? 360 : p.lap.m >= 400 ? 110 : 20) : 0)), 0) / 60);
 
 /** How even the kilometres were: the gap between the fastest and the slowest. */
 export function lapSpread(secs: number[]): { gap: number; even: boolean } | null {
@@ -245,4 +253,4 @@ export function lapSpread(secs: number[]): { gap: number; even: boolean } | null
   return { gap, even: gap <= Math.max(5, avg * 0.03) };
 }
 
-export const condDose = (id: CondId): string => COND_PARTS[id].map((p) => PART_NAMES[p]).join(' · ');
+export const condDose = (id: CondId, half = false): string => (half && id === 'row' ? 'Ramat 5.000 m' : half && id === 'zone2' ? 'Zona 2, 20 min' : partsOf(id, half).map((p) => PART_NAMES[p]).join(' · '));

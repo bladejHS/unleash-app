@@ -1,12 +1,12 @@
 /* What a block or a tool becomes on the timer: a list of phases, each with its seconds, its words and its sounds. The
    player only walks through them. */
-import { athDay, athWarm, condPhases } from './athletic.ts';
+import { athDay, athHalfMin, athWarm, condPhases } from './athletic.ts';
 import { ATH_PLANS, type AthDay } from '../data/athletic.ts';
 import { comboById, levelFor, reactCues, roundThemes, THEMES, themeFor, weekCombo, type CallOpts, type ThemeId } from './combos.ts';
 import { workoutById, type WorkoutId } from './exercises.ts';
 import { jumpsGate, kneeSore, runSegments, runStageOf, WARM_SEC, weekIndex, type Block, type Mode } from './plan.ts';
 import type { LiftDay, LiftPlan } from './ppl.ts';
-import { doses, kmh, kmhText, lastTest, mondayPrep, pieceSec, REP_TESTS, speedText, TEST_NAMES, TEST_SEC, WALK_KMH, type PrepMove } from './prep.ts';
+import { doses, isDeload, kmh, kmhText, lastTest, mondayPrep, pieceSec, REP_TESTS, speedText, TEST_NAMES, TEST_SEC, WALK_KMH, type PrepMove } from './prep.ts';
 import { lastLog, levelOf, targets } from './progress.ts';
 import { routineById, type RoutineId } from './routines.ts';
 import { fightRounds } from './stats.ts';
@@ -175,9 +175,9 @@ export function liftSession(s: State, day: DayKey, b: Extract<Block, { kind: 'li
 }
 
 /** A day of the athletic program: its warm-up, then the lifting player. */
-export function athleticSession(s: State, day: DayKey, key: string, id: AthDay): Session {
-  const p = ATH_PLANS[id], d = athDay(id);
-  return { key, kind: 'lift', title: p.title, opts: callOpts(s, day), pace: s.settings.pace, min: p.min, phases: [ready(p.warm[0]?.name ?? '', 'Încălzirea, apoi exercițiile în perechi: 1a, apoi 1b, și tot așa.', 5), ...athWarm(id), ...liftPhases(d)], lift: d, rpe: true, knee: id === 'lower1' || id === 'lower2' };
+export function athleticSession(s: State, day: DayKey, key: string, id: AthDay, half = false): Session {
+  const p = ATH_PLANS[id], d = athDay(id, half);
+  return { key, kind: 'lift', title: p.title, opts: callOpts(s, day), pace: s.settings.pace, min: half ? athHalfMin(p.min) : p.min, phases: [ready(p.warm[0]?.name ?? '', 'Încălzirea, apoi exercițiile în perechi: 1a, apoi 1b, și tot așa.', 5), ...athWarm(id), ...liftPhases(d)], lift: d, rpe: true, knee: id === 'lower1' || id === 'lower2' };
 }
 
 // ---- reps at the four tests
@@ -325,8 +325,8 @@ export function sessionFor(s: State, day: DayKey, b: Block): Session {
       const stage = runStageOf(s);
       return { ...base, kind: 'run', stage, phases: runPhases(stage), rpe: true, knee: true };
     }
-    case 'cond': return { ...base, kind: 'cond', phases: condPhases(b.cond, s.log), rpe: true, knee: true };
-    case 'ath': return athleticSession(s, day, b.id, b.day);
+    case 'cond': return { ...base, kind: 'cond', phases: condPhases(b.cond, s.log, isDeload(s, day)), rpe: true, knee: true };
+    case 'ath': return athleticSession(s, day, b.id, b.day, isDeload(s, day));
   }
 }
 export const TOOL_NAMES: Record<ToolId, string> = {

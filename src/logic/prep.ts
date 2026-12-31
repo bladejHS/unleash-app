@@ -1,4 +1,6 @@
-/* Blocks of four weeks (2026-12-28, the athlete's request): more reps at push-ups, sit-ups, squats and pull-ups, and a
+/* Blocks of five weeks (2026-12-31, the athlete's request; four until then): four weeks that progress, the tests in the
+   fourth, then a deload week at half the volume with the same weights, so the next block starts rested from the new maxima.
+   From 2026-12-28: more reps at push-ups, sit-ups, squats and pull-ups, and a
    faster kilometre. What raises the reps, together:
    - a test in the fourth week of every block (and a first one at the start): the numbers of the next weeks come from it;
    - Monday's ten minutes become a chain of the four, without a break inside a set, at a share of the maximum that rises
@@ -12,7 +14,10 @@
 import { addDays, clock, daysBetween, monday, type DayKey } from './time.ts';
 import type { State, TestId, TestResult } from './types.ts';
 
-export const BLOCK_WEEKS = 4;
+export const BLOCK_WEEKS = 5;
+/** The tests close the weeks that progress; the deload follows them. */
+export const TEST_WEEK = 4;
+export const DELOAD_WEEK = 5;
 export interface BlockAt { n: number; week: number; from: DayKey; to: DayKey }
 
 /** The block of a day, from the Monday of the athlete's first week. */
@@ -21,6 +26,10 @@ export function blockAt(s: State, day: DayKey): BlockAt {
   const n = Math.floor(weeks / BLOCK_WEEKS) + 1, from = addDays(start, (n - 1) * BLOCK_WEEKS * 7);
   return { n, week: (weeks % BLOCK_WEEKS) + 1, from, to: addDays(from, BLOCK_WEEKS * 7 - 1) };
 }
+
+/** Half the volume, the same weights: sets, rounds, running pieces and second sessions. */
+export const isDeload = (s: State, day: DayKey): boolean => blockAt(s, day).week === DELOAD_WEEK;
+export const halfOf = (n: number): number => Math.max(1, Math.ceil(n / 2));
 
 /** Squats first while the legs are fresh, pull-ups last, as tests usually run. */
 export const REP_TESTS: TestId[] = ['squats', 'situps', 'pushups', 'pullups'];
@@ -76,7 +85,11 @@ export type Monday = { test: true; why: string } | { test: false; share: number;
 export function mondayPrep(s: State, day: DayKey): Monday {
   const b = blockAt(s, day), tested = repTests().some((t) => lastTest(s.tests, t, addDays(day, -1)));
   if (!tested) return { test: true, why: 'Primul test: din el ies numerele săptămânilor următoare.' };
-  if (b.week === BLOCK_WEEKS) return { test: true, why: `Săptămâna ${BLOCK_WEEKS} din bloc: testul, apoi blocul următor pornește de la noile maxime.` };
+  if (b.week === TEST_WEEK) return { test: true, why: `Săptămâna ${TEST_WEEK} din bloc: testul, apoi deloadul, iar blocul următor pornește de la noile maxime.` };
+  if (b.week === DELOAD_WEEK) {
+    const moves = repTests().map((t) => move(t, maxOf(s, t, day), 0.5, FALLBACK[t]));
+    return { test: false, share: 0.5, pause: 60, moves, why: 'Săptămâna de deload: lanțul la 50% din maxim, cu 60 s între exerciții. Corpul se odihnește după test.' };
+  }
   const share = SHARE[Math.min(b.n - 1, SHARE.length - 1)]?.[b.week - 1] ?? 0.6, pause = PAUSE[b.week - 1] ?? 60;
   const moves = repTests().map((t) => move(t, maxOf(s, t, day), share, FALLBACK[t]));
   return { test: false, share, pause, moves, why: `Lanțul la ${Math.round(share * 100)}% din maximul de la ultimul test, cu ${pause} s între exerciții. Fiecare serie fără pauză în ea.` };
@@ -87,12 +100,13 @@ export interface Dose { move: PrepMove; sets: number }
 export function doses(s: State, day: DayKey): Dose[] {
   const max = (t: Exclude<TestId, 'run1k'>) => maxOf(s, t, day), pull = max('pullups');
   const pulls: Dose = pull !== null && pull >= NEG_UNDER ? { move: move('pullups', pull, 0.5, FALLBACK.pullups), sets: 4 } : { move: move('pullups', null, 0, FALLBACK.pullups), sets: 1 };
-  return [
+  const list: Dose[] = [
     { move: move('pushups', max('pushups'), 0.5, FALLBACK.pushups), sets: 4 },
     { move: move('situps', max('situps'), 0.45, FALLBACK.situps), sets: 2 },
     { move: move('squats', max('squats'), 0.45, FALLBACK.squats), sets: 2 },
     pulls,
   ];
+  return isDeload(s, day) ? list.map((d) => ({ ...d, sets: halfOf(d.sets) })) : list;
 }
 
 // ---- the kilometre
@@ -122,11 +136,11 @@ export type Sunday = { base: true } | { base: false; test: boolean; legs: number
 /** The jog of the book for the first three weeks; the 1 km test at the end of every block; the pieces in between. */
 export function sundayRun(s: State, day: DayKey): Sunday {
   const b = blockAt(s, day), before = lastTest(s.tests, 'run1k', addDays(day, -1));
-  if (b.n === 1 && b.week < BLOCK_WEEKS) return { base: true };
+  if ((b.n === 1 && b.week < TEST_WEEK) || b.week === DELOAD_WEEK) return { base: true };
   const easy = before ? easyKmh(before.value) : null;
-  if (b.week === BLOCK_WEEKS || !before) {
+  if (b.week === TEST_WEEK || !before) {
     const aim = before ? Math.round(before.value * 0.97) : null;
-    return { base: false, test: true, legs: [1000], rest: 0, per1k: aim, easy, why: before && aim ? `Săptămâna ${BLOCK_WEEKS} din bloc: testul de 1 km. Ținta: ${clock(aim)}, cu 3% sub ultimul test, adică ${speedText(aim)} pe bandă.` : 'Primul test de 1 km: din timpul lui ies viteza bucăților și blocurile următoare.' };
+    return { base: false, test: true, legs: [1000], rest: 0, per1k: aim, easy, why: before && aim ? `Săptămâna ${TEST_WEEK} din bloc: testul de 1 km. Ținta: ${clock(aim)}, cu 3% sub ultimul test, adică ${speedText(aim)} pe bandă.` : 'Primul test de 1 km: din timpul lui ies viteza bucăților și blocurile următoare.' };
   }
   const per1k = racePace(s, day) ?? before.value;
   const row = PACE_TABLE[Math.min(b.n - 2, PACE_TABLE.length - 1)]?.[b.week - 1] ?? { legs: rep(8, 100), rest: 60 };

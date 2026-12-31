@@ -2,7 +2,7 @@
    principle the mind works on. */
 import { principleOf } from '../logic/mind.ts';
 import { planFor, type Block } from '../logic/plan.ts';
-import { blockAt } from '../logic/prep.ts';
+import { blockAt, DELOAD_WEEK } from '../logic/prep.ts';
 import { newId } from '../logic/store.ts';
 import { dayState, doneIds, streak } from '../logic/stats.ts';
 import { daysBetween, longDay, type DayKey } from '../logic/time.ts';
@@ -22,7 +22,7 @@ export function todayHtml(): string {
   const sleep = mark.sleep, block = blockAt(state, day);
   return `${top()}
   <section class="hero">
-    <p class="kicker">${esc(longDay(day))} · blocul\u00a0${block.n}, săptămâna\u00a0${block.week}</p>
+    <p class="kicker">${esc(longDay(day))} · blocul\u00a0${block.n}, săptămâna\u00a0${block.week}${block.week === DELOAD_WEEK ? ' · deload' : ''}</p>
     <h1><span>${esc(first)}</span> ${esc(rest.join(' '))}</h1>
     ${plan.muscles ? `<p class="muscles">${esc(plan.muscles)}</p>` : ''}
     <ul class="tips">${plan.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>

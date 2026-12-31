@@ -147,6 +147,6 @@ test('a kept state carries the sets, the tests, the picks and the goal; NUTRIX g
   assert.equal(feed.days[MON]?.sessions.find((x) => x.id === 'mon-bw')?.kind, 'amrap');
   assert.equal(feed.days[SUN]?.sessions.find((x) => x.id === 'sun-jog')?.name, 'Easy Jog');
   s.tests.push({ id: 'k', day: addDays(MON, 27), at: 10, test: 'run1k', value: 360 });
-  const later = buildFeed(s, addDays(MON, 30));
-  assert.match(later.days[addDays(MON, 34)]?.sessions.find((x) => x.id === 'sun-jog')?.name ?? '', /Intervals/);
+  const later = buildFeed(s, addDays(MON, 37));
+  assert.match(later.days[addDays(MON, 41)]?.sessions.find((x) => x.id === 'sun-jog')?.name ?? '', /Intervals/);
 });

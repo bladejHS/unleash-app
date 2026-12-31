@@ -5,10 +5,10 @@
    hurt: no landings from 120 kg up or while a knee hurts, and Sunday's jog grows from run/walk steps. All of it is
    decided here, from the data, and each change says why. */
 import { ATH_PLANS, ATH_PROGRAM, type AthDay } from '../data/athletic.ts';
-import { condDose, COND_NAMES, lowerDay, type CondId } from './athletic.ts';
+import { athHalfMin, condDose, condPhases, COND_NAMES, lowerDay, minutesOf, type CondId } from './athletic.ts';
 import type { Focus } from './combos.ts';
 import type { WorkoutId } from './exercises.ts';
-import { kmhText, legsDose, mondayPrep, pieceSec, sundayRun, WALK_KMH, type Sunday } from './prep.ts';
+import { halfOf, isDeload, kmhText, legsDose, mondayPrep, pieceSec, sundayRun, WALK_KMH, type Sunday } from './prep.ts';
 import type { RoutineId } from './routines.ts';
 import { addDays, daysBetween, weekday, type DayKey } from './time.ts';
 import type { Entry, Split, State } from './types.ts';
@@ -145,13 +145,14 @@ export function liftVariant(log: Entry[], day: DayKey, split: Split): 0 | 1 {
 }
 
 const ATH_SWAP = 'Din programul de atletism din pozele tale: exercițiile în perechi (1a, apoi 1b), cu kilogramele notate la fiecare serie. Exercițiile sunt cele din poze, niciunul înlocuit.';
-function athBlock(id: string, day: AthDay, book: string): Block {
-  const p = ATH_PLANS[day];
-  return { id, title: p.title, dose: `${p.min} min`, min: p.min, book, kind: 'ath', day, swap: ATH_SWAP };
+function athBlock(id: string, day: AthDay, book: string, half: boolean): Block {
+  const p = ATH_PLANS[day], min = half ? athHalfMin(p.min) : p.min;
+  return { id, title: p.title, dose: `${min} min`, min, book, kind: 'ath', day, swap: half ? 'Săptămâna de deload: jumătate din seriile fiecărui exercițiu, cu aceleași kilograme. Încălzirea rămâne întreagă.' : ATH_SWAP };
 }
 const COND_MIN: Record<CondId, number> = { speed: 60, anaerobic: 45, aerobic: 55, row: 55, zone2: 52 };
 const Z2_SWAP = 'Adăugat la cererea ta: 40 de minute de alergare ușoară în zona 2, la ritm de conversație. Las cel puțin 4–6 ore după prima sesiune.';
-function condBlock(id: string, cond: CondId, swap = 'A doua sesiune a zilei, din programul de atletism din pozele tale. Las cel puțin 4–6 ore între cele două sesiuni.'): Block {
+function condBlock(id: string, cond: CondId, half: boolean, swap = 'A doua sesiune a zilei, din programul de atletism din pozele tale. Las cel puțin 4–6 ore între cele două sesiuni.'): Block {
+  if (half) return { id, title: cond === 'row' ? 'Row 5,000 m' : COND_NAMES[cond], dose: condDose(cond, true), min: minutesOf(condPhases(cond, [], true)), book: '', kind: 'cond', cond, swap: 'Săptămâna de deload: jumătate din sesiune, în ritm ușor. Încălzirea și răcirea rămân întregi.' };
   return { id, title: COND_NAMES[cond], dose: condDose(cond), min: COND_MIN[cond], book: '', kind: 'cond', cond, swap };
 }
 
@@ -175,11 +176,20 @@ const roundsMin = (rounds: number, work: number, rest: number) => Math.round((ro
 
 export const DAY_TITLES = ['Combat & Speed', 'Upper Body 1', 'Off Day & Anaerobic', 'Combat Training II', 'Upper Body 2', 'Mobility & Aerobic', 'Lower Body'];
 
+/** The day of the plan; in the fifth week of a block, the deload: half the volume, the same weights. */
 export function planFor(s: State, day: DayKey): PlanDay {
+  const half = isDeload(s, day), plan = weekPlan(s, day, half);
+  return half ? { ...plan, tips: ['Săptămâna de deload: jumătate din volum, aceleași kilograme', ...plan.tips] } : plan;
+}
+
+function weekPlan(s: State, day: DayKey, half: boolean): PlanDay {
   const idx = weekday(day), rest = s.settings.restSec;
-  const rounds = (id: string, title: string, n: number, work: number, pause: number, focus: Focus | null, mode: Mode, book: string, swap?: string): Block => ({
+  const rounds = (id: string, title: string, all: number, work: number, pause: number, focus: Focus | null, mode: Mode, book: string, swap?: string): Block => {
+    const n = half ? halfOf(all) : all;
+    return {
     id, title, dose: `${n} × ${work / 60} min`, min: roundsMin(n, work, pause), book, kind: 'rounds', rounds: n, work, rest: pause, focus, mode, ...(swap ? { swap } : {}),
-  });
+    };
+  };
   switch (idx) {
     case 0: {
       const prep = mondayPrep(s, day);
@@ -191,7 +201,7 @@ export function planFor(s: State, day: DayKey): PlanDay {
             ? { id: 'mon-bw', title: 'Max Test', dose: 'squats, sit-ups, push-ups, pull-ups', min: 16, book: '10 min bodyweight workout: genuflexiuni, flotări, tracțiuni', kind: 'prep', mode: 'test', swap: `${prep.why} Două minute la fiecare, tracțiunile fără să lași bara.` }
             : { id: 'mon-bw', title: 'Bodyweight Chain', dose: `${Math.round(prep.share * 100)}% din maxim · ${prep.pause} s pauză`, min: 10, book: '10 min bodyweight workout: genuflexiuni, flotări, tracțiuni', kind: 'prep', mode: 'chain', swap: prep.why },
           rounds('mon-bag', 'Heavy Bag', 5, 180, rest, 'move', 'bag', '5 × 3 min heavy bag training'),
-          condBlock('mon-speed', 'speed'),
+          condBlock('mon-speed', 'speed', half),
         ],
       };
     }
@@ -199,9 +209,9 @@ export function planFor(s: State, day: DayKey): PlanDay {
       idx, title: DAY_TITLES[1] ?? '', muscles: ATH_PLANS.upper1.muscles, tips: ['Încălzirea umerilor', 'Upper 1 în perechi, cu kilograme', 'Mișcări lente și curate', 'A doua sesiune: alergare în zona 2'],
       blocks: [
         { id: 'tue-stretch', title: 'Full Body Stretching', dose: '15 min', min: 15, book: '15 min full body stretching, cu încălzirea umerilor', kind: 'routine', routine: 'stretch-push' },
-        athBlock('tue-push', 'upper1', '60 min calisthenics: flotări (variante) și dips'),
+        athBlock('tue-push', 'upper1', '60 min calisthenics: flotări (variante) și dips', half),
         rounds('tue-easy', 'Easy Shadow Kickboxing', 3, 180, 30, 'slow', 'shadow', '10 min easy shadow boxing'),
-        condBlock('tue-z2', 'zone2', Z2_SWAP),
+        condBlock('tue-z2', 'zone2', half, Z2_SWAP),
       ],
     };
     case 2: return {
@@ -210,7 +220,7 @@ export function planFor(s: State, day: DayKey): PlanDay {
         { id: 'wed-walk', title: 'Walk', dose: '10.000 de pași', min: 80, book: 'o plimbare de 10.000 de pași', kind: 'walk', steps: 10000 },
         { id: 'wed-shower', title: 'Cold & Warm Shower', dose: '3 × (1 min rece, 1 min cald)', min: 6, book: 'dușuri reci și calde, câte 1 minut', kind: 'shower', cycles: 3 },
         { id: 'wed-medit', title: 'Meditation', dose: '10 min', min: 10, book: 'meditație, într-un loc liniștit', kind: 'meditation', sec: 600 },
-        condBlock('wed-anaer', 'anaerobic'),
+        condBlock('wed-anaer', 'anaerobic', half),
       ],
     };
     case 3: {
@@ -223,7 +233,7 @@ export function planFor(s: State, day: DayKey): PlanDay {
             : rounds('thu-rope', 'Footwork Rounds', 5, 180, 60, null, 'feet', '5 × 3 min jumping rope', `În loc de coardă, pași de luptă pe sol, fără aterizări. ${gate.why}`),
           rounds('thu-shadow', 'Shadow Kickboxing', 3, 180, rest, 'combo', 'shadow', '3 × 3 min shadow boxing'),
           rounds('thu-bag', 'Heavy Bag', 10, 180, rest, 'power', 'bag', '10 × 3 min heavy bag training'),
-          condBlock('thu-row', 'row', 'Adăugat la cererea ta: 10.000 m la aparatul de ramat, în ritm constant, cu timpul notat. Fără impact pe genunchi.'),
+          condBlock('thu-row', 'row', half, 'Adăugat la cererea ta: 10.000 m la aparatul de ramat, în ritm constant, cu timpul notat. Fără impact pe genunchi.'),
         ],
       };
     }
@@ -231,9 +241,9 @@ export function planFor(s: State, day: DayKey): PlanDay {
       idx, title: DAY_TITLES[4] ?? '', muscles: ATH_PLANS.upper2.muscles, tips: ['Încălzirea umerilor', 'Upper 2 în perechi, cu kilograme', 'Lucru pe distanță', 'A doua sesiune: alergare în zona 2'],
       blocks: [
         { id: 'fri-stretch', title: 'Full Body Stretching', dose: '15 min', min: 15, book: '15 min full body stretching, cu încălzirea umerilor', kind: 'routine', routine: 'stretch-pull' },
-        athBlock('fri-pull', 'upper2', '60 min calisthenics: tracțiuni (variante)'),
+        athBlock('fri-pull', 'upper2', '60 min calisthenics: tracțiuni (variante)', half),
         rounds('fri-easy', 'Easy Shadow Kickboxing', 3, 180, 30, 'distance', 'shadow', '10 min easy shadow boxing'),
-        condBlock('fri-z2', 'zone2', Z2_SWAP),
+        condBlock('fri-z2', 'zone2', half, Z2_SWAP),
       ],
     };
     case 5: return {
@@ -243,7 +253,7 @@ export function planFor(s: State, day: DayKey): PlanDay {
         { id: 'sat-doses', title: 'Small Doses', dose: 'push-ups, sit-ups, squats, pull-ups', min: 8, book: '', kind: 'prep', mode: 'doses', swap: 'Adăugat pentru repetări: câteva serii departe de epuizare. Exersezi mișcarea fără să te obosească.' },
         { id: 'sat-medit', title: 'Meditation', dose: '10 min', min: 10, book: '10 min meditație', kind: 'meditation', sec: 600 },
         { id: 'sat-breath', title: 'Breathing: 4-7-8', dose: '10 min', min: 10, book: '10 min exerciții de respirație, metoda 4-7-8', kind: 'breath', sec: 600 },
-        condBlock('sat-aerob', 'aerobic'),
+        condBlock('sat-aerob', 'aerobic', half),
       ],
     };
     default: {
@@ -251,13 +261,13 @@ export function planFor(s: State, day: DayKey): PlanDay {
       const jog: Block = run.base
         ? {
           id: 'sun-jog', title: steady ? 'Jogging' : 'Run / Walk', dose: steady ? '20 min' : runDose(stage), min: 20, book: '20 min jogging', kind: 'run', sec: RUN_SEC,
-          ...(steady ? {} : { swap: `Cele 20 de minute cresc din pași de alergare și mers: pasul ${stage + 1} din ${RUN_STEPS.length}. Urci un pas când a fost ușor și genunchiul a tăcut. Din blocul 2 vin intervalele pentru 1 km.` }),
+          ...(half ? { swap: 'Săptămâna de deload: 20 de minute ușor, fără bucăți și fără test. Blocul următor pornește odihnit.' } : steady ? {} : { swap: `Cele 20 de minute cresc din pași de alergare și mers: pasul ${stage + 1} din ${RUN_STEPS.length}. Urci un pas când a fost ușor și genunchiul a tăcut. Din blocul 2 vin intervalele pentru 1 km.` }),
         }
         : paceBlock(s, day, run, stage);
       const lower = lowerDay(s.log, day);
       return {
         idx, title: DAY_TITLES[6] ?? '', muscles: ATH_PLANS[lower].muscles, tips: ['Începi încet, respiri calm', run.base ? 'Crești viteza încet și constant' : 'Același ritm la fiecare bucată', `${ATH_PLANS[lower].title}: săriturile rapide, cu aterizări moi`],
-        blocks: [jog, athBlock('sun-legs', lower, '10 × 1 min jumping squats și 4 × 15 fandări pe fiecare picior')],
+        blocks: [jog, athBlock('sun-legs', lower, '10 × 1 min jumping squats și 4 × 15 fandări pe fiecare picior', half)],
       };
     }
   }

@@ -6,7 +6,7 @@ import { comboLevel, average, fightRounds, minutesIn, streak, totals, weekStates
 import { ALL_EXERCISES, exerciseById } from '../logic/exercises.ts';
 import { bestE1rm, historyOf, ro, sessionsOf, strengthChange, strengthTrend } from '../logic/lifting.ts';
 import { jumpsGate, RUN_STEPS, runDose, runSplit, runStageOf } from '../logic/plan.ts';
-import { BLOCK_WEEKS, blockAt, firstTest, lastTest, REP_TESTS, speedText, TEST_NAMES } from '../logic/prep.ts';
+import { BLOCK_WEEKS, blockAt, DELOAD_WEEK, TEST_WEEK, firstTest, lastTest, REP_TESTS, speedText, TEST_NAMES } from '../logic/prep.ts';
 import { best, levelOf } from '../logic/progress.ts';
 import { addDays, clock, DAY_RO, longDay, monday, shortDay, type DayKey } from '../logic/time.ts';
 import type { TestId } from '../logic/types.ts';
@@ -30,8 +30,8 @@ function testsHtml(day: DayKey): string {
   const b = blockAt(state, day), ids: TestId[] = [...REP_TESTS, 'run1k'];
   const shown = (t: TestId, v: number) => (t === 'run1k' ? clock(v) : String(v));
   return `<section class="panel">
-    <div class="ph"><h2>Blocul ${b.n} · săptămâna ${b.week} din ${BLOCK_WEEKS}</h2></div>
-    <p class="lead first">${esc(shortDay(b.from))} – ${esc(shortDay(b.to).replace(/\.$/, ''))}. Testele vin în săptămâna ${BLOCK_WEEKS}: luni repetările, duminică 1 km.</p>
+    <div class="ph"><h2>Blocul ${b.n} · săptămâna ${b.week} din ${BLOCK_WEEKS}${b.week === DELOAD_WEEK ? ' · deload' : ''}</h2></div>
+    <p class="lead first">${esc(shortDay(b.from))} – ${esc(shortDay(b.to).replace(/\.$/, ''))}. Patru săptămâni de progresie, cu testele în săptămâna ${TEST_WEEK} (luni repetările, duminică 1 km), apoi săptămâna ${DELOAD_WEEK} de deload: jumătate din volum, aceleași kilograme.</p>
     <ul class="ex-list">${ids.map((t) => {
       const last = lastTest(state.tests, t), first = firstTest(state.tests, t), moved = last && first && last.id !== first.id;
       const better = moved ? (t === 'run1k' ? first.value - last.value : last.value - first.value) : 0;
