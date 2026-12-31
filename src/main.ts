@@ -17,6 +17,7 @@ import { importBackup, settingActs, settingChanges, settingForms, settingsHtml }
 import { closeSheet, isOpen, paintSheet } from './ui/sheet.ts';
 import { isStart, startActs, startForms, startHtml } from './ui/start.ts';
 import { todayActs, todayChanges, todayHtml, walkActs, walkSheet } from './ui/today.ts';
+import { hydrationActs } from './ui/hydration.ts';
 import { weekActs, weekHtml } from './ui/week.ts';
 
 const app = el('app'), nav = el('nav'), toastBox = el('toast');
@@ -83,7 +84,7 @@ function toast(text: string, undo: (() => void) | null): void {
 // ---- what a tap does
 type Act = (d: DOMStringMap) => void;
 const ACTS: Record<string, Act> = {
-  ...todayActs, ...walkActs, ...weekActs, ...fightActs, ...mindActs, ...progressActs, ...settingActs, ...startActs, ...playerActs, ...liftActs, ...linkActs, ...athActs,
+  ...todayActs, ...walkActs, ...weekActs, ...fightActs, ...mindActs, ...progressActs, ...settingActs, ...startActs, ...playerActs, ...liftActs, ...linkActs, ...athActs, ...hydrationActs,
   close() { closeSheet(); bar(); },
   start(d) {
     const day = isKey(d['day']) ? d['day'] : today(), b = blockOf(state, day, d['id'] ?? '');

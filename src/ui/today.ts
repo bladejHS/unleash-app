@@ -10,6 +10,7 @@ import { act, state, today } from './core.ts';
 import { esc } from './dom.ts';
 import { closeSheet, openSheet } from './sheet.ts';
 import { ICON } from './icons.ts';
+import { hydrationHtml } from './hydration.ts';
 import { blockRow, comboCard, habitHtml, kneeWarn, num, top, warriorHtml, weekOf } from './parts.ts';
 
 export function todayHtml(): string {
@@ -30,6 +31,7 @@ export function todayHtml(): string {
   ${!state.profile.weightKg ? '<a class="note warn" href="#/setari"><p>Scrie-ți greutatea în Setări: de ea depind săriturile din plan.</p></a>' : ''}
   ${kneeWarn(day)}
   <ol class="blocks">${plan.blocks.map((b, i) => blockRow(b, i, day, i === next)).join('')}</ol>
+  ${hydrationHtml(day)}
   ${comboCard(weekOf(day), day)}
   <section class="panel day-panel">
     <h2 class="ph-title">Ziua ta</h2>

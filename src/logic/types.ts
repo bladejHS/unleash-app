@@ -46,6 +46,8 @@ export interface Settings {
   dbMax: number;
   /** The kilometre the athlete aims at, seconds; null = from the tests alone. */
   runGoal: number | null;
+  /** Heat, or a lot of sweat: more isotonic drink during training. */
+  hot: boolean;
 }
 
 export type EntryKind = 'rounds' | 'workout' | 'lift' | 'prep' | 'pace' | 'routine' | 'intervals' | 'run' | 'breath' | 'meditation' | 'shower' | 'walk' | 'cond';

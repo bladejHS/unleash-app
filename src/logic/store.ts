@@ -18,7 +18,7 @@ const STANCES: readonly Stance[] = ['orthodox', 'southpaw'];
 const AUTO: readonly Auto[] = ['auto', 'on', 'off'];
 const PACES: readonly Pace[] = ['calm', 'normal', 'fast'];
 
-export const DEFAULT_SETTINGS: Settings = { voice: true, rate: 1, sounds: true, throughMute: false, jumps: 'auto', run: 'steps', restSec: 60, pace: 'normal', ppl: 'auto', noAxial: true, dbMax: 50, runGoal: null };
+export const DEFAULT_SETTINGS: Settings = { voice: true, rate: 1, sounds: true, throughMute: false, jumps: 'auto', run: 'steps', restSec: 60, pace: 'normal', ppl: 'auto', noAxial: true, dbMax: 50, runGoal: null, hot: false };
 
 export function fresh(today: DayKey = todayKey()): State {
   return {
@@ -43,7 +43,7 @@ function settings(x: unknown): Settings {
   return {
     voice: bool(s['voice'], d.voice), rate: num(s['rate'], d.rate, 0.8, 1.3), sounds: bool(s['sounds'], d.sounds), throughMute: bool(s['throughMute'], d.throughMute),
     jumps: pick(s['jumps'], AUTO, d.jumps), run: pick(s['run'], ['steps', 'steady'], d.run), restSec: num(s['restSec'], d.restSec, 15, 180), pace: pick(s['pace'], PACES, d.pace),
-    ppl: pick(s['ppl'], PPL, d.ppl), noAxial: bool(s['noAxial'], d.noAxial), dbMax: num(s['dbMax'], d.dbMax, 10, 100), runGoal: numOr(s['runGoal'], 120, 900),
+    ppl: pick(s['ppl'], PPL, d.ppl), noAxial: bool(s['noAxial'], d.noAxial), dbMax: num(s['dbMax'], d.dbMax, 10, 100), runGoal: numOr(s['runGoal'], 120, 900), hot: bool(s['hot'], d.hot),
   };
 }
 const numbers = (x: unknown): number[] => (Array.isArray(x) ? x.filter((v): v is number => typeof v === 'number' && Number.isFinite(v)).map((v) => Math.max(0, Math.min(9999, v))) : []);
