@@ -149,7 +149,8 @@ function athBlock(id: string, day: AthDay, book: string): Block {
   const p = ATH_PLANS[day];
   return { id, title: p.title, dose: `${p.min} min`, min: p.min, book, kind: 'ath', day, swap: ATH_SWAP };
 }
-const COND_MIN: Record<CondId, number> = { speed: 60, anaerobic: 45, aerobic: 55, row: 55 };
+const COND_MIN: Record<CondId, number> = { speed: 60, anaerobic: 45, aerobic: 55, row: 55, zone2: 52 };
+const Z2_SWAP = 'Adăugat la cererea ta: 40 de minute de alergare ușoară în zona 2, la ritm de conversație. Las cel puțin 4–6 ore după prima sesiune.';
 function condBlock(id: string, cond: CondId, swap = 'A doua sesiune a zilei, din programul de atletism din pozele tale. Las cel puțin 4–6 ore între cele două sesiuni.'): Block {
   return { id, title: COND_NAMES[cond], dose: condDose(cond), min: COND_MIN[cond], book: '', kind: 'cond', cond, swap };
 }
@@ -195,11 +196,12 @@ export function planFor(s: State, day: DayKey): PlanDay {
       };
     }
     case 1: return {
-      idx, title: DAY_TITLES[1] ?? '', muscles: ATH_PLANS.upper1.muscles, tips: ['Încălzirea umerilor', 'Upper 1 în perechi, cu kilograme', 'Mișcări lente și curate'],
+      idx, title: DAY_TITLES[1] ?? '', muscles: ATH_PLANS.upper1.muscles, tips: ['Încălzirea umerilor', 'Upper 1 în perechi, cu kilograme', 'Mișcări lente și curate', 'A doua sesiune: alergare în zona 2'],
       blocks: [
         { id: 'tue-stretch', title: 'Full Body Stretching', dose: '15 min', min: 15, book: '15 min full body stretching, cu încălzirea umerilor', kind: 'routine', routine: 'stretch-push' },
         athBlock('tue-push', 'upper1', '60 min calisthenics: flotări (variante) și dips'),
         rounds('tue-easy', 'Easy Shadow Kickboxing', 3, 180, 30, 'slow', 'shadow', '10 min easy shadow boxing'),
+        condBlock('tue-z2', 'zone2', Z2_SWAP),
       ],
     };
     case 2: return {
@@ -226,11 +228,12 @@ export function planFor(s: State, day: DayKey): PlanDay {
       };
     }
     case 4: return {
-      idx, title: DAY_TITLES[4] ?? '', muscles: ATH_PLANS.upper2.muscles, tips: ['Încălzirea umerilor', 'Upper 2 în perechi, cu kilograme', 'Lucru pe distanță'],
+      idx, title: DAY_TITLES[4] ?? '', muscles: ATH_PLANS.upper2.muscles, tips: ['Încălzirea umerilor', 'Upper 2 în perechi, cu kilograme', 'Lucru pe distanță', 'A doua sesiune: alergare în zona 2'],
       blocks: [
         { id: 'fri-stretch', title: 'Full Body Stretching', dose: '15 min', min: 15, book: '15 min full body stretching, cu încălzirea umerilor', kind: 'routine', routine: 'stretch-pull' },
         athBlock('fri-pull', 'upper2', '60 min calisthenics: tracțiuni (variante)'),
         rounds('fri-easy', 'Easy Shadow Kickboxing', 3, 180, 30, 'distance', 'shadow', '10 min easy shadow boxing'),
+        condBlock('fri-z2', 'zone2', Z2_SWAP),
       ],
     };
     case 5: return {

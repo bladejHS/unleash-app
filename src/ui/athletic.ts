@@ -11,8 +11,8 @@ import { ICON } from './icons.ts';
 import { play } from './player.ts';
 import { closeSheet, openSheet } from './sheet.ts';
 
-const CONDS: CondId[] = ['speed', 'anaerobic', 'aerobic', 'row'];
-const PARTS: PartId[] = ['accel', 'maxv', 'cones', 'cycle100', 'pyramid', 'prog400', 'km4', 'thirty', 'row10k'];
+const CONDS: CondId[] = ['speed', 'anaerobic', 'aerobic', 'row', 'zone2'];
+const PARTS: PartId[] = ['accel', 'maxv', 'cones', 'cycle100', 'pyramid', 'prog400', 'km4', 'thirty', 'row10k', 'z2run'];
 const isCond = (x: unknown): x is CondId => CONDS.some((c) => c === x);
 const isPart = (x: unknown): x is PartId => PARTS.some((c) => c === x);
 const isDay = (x: unknown): x is AthDay => ATH_DAYS.some((c) => c === x);
@@ -22,6 +22,7 @@ const COND_TEXT: Record<CondId, string> = {
   anaerobic: '2 × 6 × 100 m pe ciclu de 30 s, piramida 30-60-90, 2 × 400 m progresiv.',
   aerobic: '4 × 1 km la RPE 6–7 cu timpii notați, apoi 8 × 30/30 și respirația la final.',
   row: '10.000 m la aparatul de ramat, ritm constant, cu încălzire, timpul notat și răcire.',
+  zone2: '5 min mers vioi, 40 min alergare ușoară la ritm de conversație, 5 min mers și întinderi.',
 };
 const PART_TEXT: Record<PartId, string> = {
   accel: '9 sprinturi de 20 m, câte 3 din fiecare poziție de start, 90–120 s pauză',
@@ -33,6 +34,7 @@ const PART_TEXT: Record<PartId, string> = {
   km4: '4 × 1 km cronometrați, 90 s revenire, verifici cât de constant',
   thirty: '30 s alergare, 30 s jogging lent, de 8 ori',
   row10k: 'Doar cei 10.000 m, cronometrați, cu vocea la fiecare sfert',
+  z2run: '40 de minute ușor, cu verificarea respirației la fiecare 10 minute',
 };
 
 const startCond = (id: CondId, key: string): void => {
@@ -55,7 +57,7 @@ export function athToolsHtml(): string {
   const km = lastLap(state.log, 1000);
   return `<section class="part"><h3>Unelte de atletism</h3>
     <p class="lead">Fiecare sesiune din poze, întreagă sau pe bucăți, și cele patru zile de sală. Ce faci de aici se salvează pe ziua de azi.</p>
-    <ul class="tools">${CONDS.map((c) => tool('cond', c, ICON.timer, COND_NAMES[c], COND_TEXT[c])).join('')}${PARTS.filter((p) => p !== 'row10k').map((p) => tool('part', p, ICON.timer, PART_NAMES[p], p === 'km4' && km ? `${PART_TEXT[p]} · ultima medie ${clock(km)}` : PART_TEXT[p])).join('')}${ATH_DAYS.map((d) => tool('day', d, ICON.plan, ATH_PLANS[d].title, `${ATH_PLANS[d].muscles} · ${ATH_PLANS[d].min} min`)).join('')}</ul>
+    <ul class="tools">${CONDS.map((c) => tool('cond', c, ICON.timer, COND_NAMES[c], COND_TEXT[c])).join('')}${PARTS.filter((p) => p !== 'row10k' && p !== 'z2run').map((p) => tool('part', p, ICON.timer, PART_NAMES[p], p === 'km4' && km ? `${PART_TEXT[p]} · ultima medie ${clock(km)}` : PART_TEXT[p])).join('')}${ATH_DAYS.map((d) => tool('day', d, ICON.plan, ATH_PLANS[d].title, `${ATH_PLANS[d].muscles} · ${ATH_PLANS[d].min} min`)).join('')}</ul>
   </section>`;
 }
 
@@ -82,7 +84,7 @@ function daySheet(id: AthDay, start: string): void {
 function condSheet(id: CondId, start: string): void {
   openSheet(() => `<div class="title"><div><p class="kicker">A doua sesiune · ${esc(COND_TEXT[id])}</p><h2>${esc(COND_NAMES[id])}</h2></div></div>
     <ol class="blocks">${COND_PARTS[id].map((p, i) => `<li class="block"><span class="idx" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span><div class="bl-text"><b>${esc(PART_NAMES[p])}</b><small>${esc(PART_TEXT[p])}</small></div><button class="play" data-act="ath-tool" data-k="part" data-v="${p}" aria-label="Doar partea asta: ${esc(PART_NAMES[p])}">${ICON.play}</button></li>`).join('')}</ol>
-    <p class="hint">${id === 'row' ? 'Încălzirea și răcirea sunt în cronometru. Pe aparatul de ramat, cu monitorul pe 10.000 m; vocea îți spune sferturile.' : 'Încălzirea și răcirea sunt în cronometru. Pe pistă sau pe un teren plat; vocea îți spune pozițiile, pauzele și timpii. Pentru o singură parte, apasă pe ea.'}</p>
+    <p class="hint">${id === 'zone2' ? 'Încălzirea și răcirea sunt în cronometru. Zona 2 înseamnă efort ușor: poți vorbi în propoziții întregi tot timpul. Afară sau pe bandă; vocea te întreabă la fiecare 10 minute dacă mai poți vorbi.' : id === 'row' ? 'Încălzirea și răcirea sunt în cronometru. Pe aparatul de ramat, cu monitorul pe 10.000 m; vocea îți spune sferturile.' : 'Încălzirea și răcirea sunt în cronometru. Pe pistă sau pe un teren plat; vocea îți spune pozițiile, pauzele și timpii. Pentru o singură parte, apasă pe ea.'}</p>
     ${start}`);
 }
 

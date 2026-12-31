@@ -7,8 +7,8 @@ import type { Phase } from './session.ts';
 import { clock, type DayKey } from './time.ts';
 import type { Entry } from './types.ts';
 
-export type CondId = 'speed' | 'anaerobic' | 'aerobic' | 'row';
-export type PartId = 'accel' | 'maxv' | 'cones' | 'cycle100' | 'pyramid' | 'prog400' | 'km4' | 'thirty' | 'row10k';
+export type CondId = 'speed' | 'anaerobic' | 'aerobic' | 'row' | 'zone2';
+export type PartId = 'accel' | 'maxv' | 'cones' | 'cycle100' | 'pyramid' | 'prog400' | 'km4' | 'thirty' | 'row10k' | 'z2run';
 
 // ---- the lifting days
 const restText = ([a, b]: [number, number]): string => {
@@ -56,12 +56,12 @@ export function lowerDay(log: Entry[], day: DayKey): AthDay {
 }
 
 // ---- the running sessions
-export const COND_NAMES: Record<CondId, string> = { speed: 'Speed', anaerobic: 'Anaerobic Conditioning', aerobic: 'Aerobic Conditioning', row: 'Row 10,000 m' };
+export const COND_NAMES: Record<CondId, string> = { speed: 'Speed', anaerobic: 'Anaerobic Conditioning', aerobic: 'Aerobic Conditioning', row: 'Row 10,000 m', zone2: 'Zone 2 Run' };
 export const PART_NAMES: Record<PartId, string> = {
   accel: 'Accelerații 20 m', maxv: 'Viteză maximă 5 × 50 m', cones: 'Conuri: schimbări de direcție', cycle100: '100 m pe ciclu de 30 s',
-  pyramid: 'Piramida 30-60-90', prog400: '400 m progresiv', km4: '4 × 1 km constant', thirty: '30/30 × 8', row10k: 'Ramat 10.000 m',
+  pyramid: 'Piramida 30-60-90', prog400: '400 m progresiv', km4: '4 × 1 km constant', thirty: '30/30 × 8', row10k: 'Ramat 10.000 m', z2run: 'Zona 2, 40 min',
 };
-export const COND_PARTS: Record<CondId, PartId[]> = { speed: ['accel', 'maxv', 'cones'], anaerobic: ['cycle100', 'pyramid', 'prog400'], aerobic: ['km4', 'thirty'], row: ['row10k'] };
+export const COND_PARTS: Record<CondId, PartId[]> = { speed: ['accel', 'maxv', 'cones'], anaerobic: ['cycle100', 'pyramid', 'prog400'], aerobic: ['km4', 'thirty'], row: ['row10k'], zone2: ['z2run'] };
 
 const move = (title: string, sec: number, cue: string, sub = 'Încălzirea'): Phase => ({ tag: 'move', sec, title, sub, cue, say: title, lang: 'en' });
 const onMark = (sub: string, cue: string, sec = 5): Phase => ({ tag: 'ready', sec, title: 'Pe poziție', sub, cue, say: 'Pe poziție', lang: 'ro' });
@@ -74,6 +74,9 @@ const ROW_WARM: Phase[] = [
 ];
 const WARM: Record<CondId, Phase[]> = {
   row: ROW_WARM,
+  zone2: [
+    move('Brisk Walk', 300, 'Mers vioi cinci minute: pulsul urcă încet, gleznele și genunchii se încălzesc.'),
+  ],
   speed: [
     move('Mobility', 180, 'Șolduri, glezne și coloana toracică: balansuri de picioare, rotații, fandări cu rotație.'),
     move('Activation', 120, 'Punți pentru fesieri, fandări laterale, ridicări pe vârfuri. Corpul cald, nu obosit.'),
@@ -93,6 +96,10 @@ const WARM: Record<CondId, Phase[]> = {
   ],
 };
 const COOL: Record<CondId, Phase[]> = {
+  zone2: [
+    { tag: 'walk', sec: 300, title: 'Mers', sub: 'Răcirea', say: 'Gata. Mers ușor', lang: 'ro' },
+    { tag: 'move', sec: 120, title: 'Stretch', sub: 'Răcirea', cue: 'Gambe, femurali și flexorii șoldului: câte 30 de secunde, fără grabă.', sides: true },
+  ],
   row: [
     { tag: 'move', sec: 180, title: 'Easy Row', sub: 'Răcirea', cue: 'Ramat foarte ușor, respirația revine.', say: 'Gata. Ramat ușor', lang: 'ro' },
     { tag: 'move', sec: 120, title: 'Stretch', sub: 'Răcirea', cue: 'Femurali, fesieri și spatele de sus: câte 30 de secunde, fără grabă.', sides: true },
@@ -195,6 +202,12 @@ function partPhases(id: PartId, log: Entry[]): Phase[] {
       const splits = est ? marks.map((m) => ({ at: Math.round((est * m) / 10000), say: `${m === 5000 ? 'Jumătate' : `${m} de metri`}, după ritmul de data trecută` })) : [10, 20, 30, 40, 50].map((m) => ({ at: m * 60, say: `${m} de minute` }));
       out.push({ tag: 'ready', sec: 10, title: 'La aparat', sub: '10.000 m', cue: 'Tălpile prinse, monitorul pe 10.000 m. Pornești ramatul și apeși Start odată cu el.', say: 'La aparat', lang: 'ro' });
       out.push({ tag: 'lap', sec: 0, title: '10.000 m', sub: 'Ritm constant · RPE 6–7', cue: est ? `Data trecută: ${clock(est)} (${clock(Math.round(est / 20))} la 500 m). Ține același ritm la 500 m pe tot drumul. Apeși Gata când monitorul arată 10.000 m.` : 'Ritm pe care îl poți ține 40–50 de minute: 20–24 de trageri pe minut, același timp la 500 m pe tot drumul. Apeși Gata când monitorul arată 10.000 m.', lap: { name: '10.000 m', m: 10000 }, bell: true, splits });
+      return out;
+    }
+    case 'z2run': {
+      // the talk test is the measure that needs no watch; a heart-rate number would depend on the runner's own maximum
+      const checks = [10, 20, 30].map((m) => ({ at: m * 60, say: `${m} de minute. Poți vorbi în propoziții întregi? Dacă nu, mai încet sau mergi un minut.` }));
+      out.push({ tag: 'work', sec: 2400, title: 'Zona 2', sub: '40 min · ritm de conversație', cue: 'Atât de încet încât poți vorbi în propoziții întregi, respirând pe nas cât se poate. Dacă respirația se întețește, încetinești sau mergi vioi un minut: contează timpul petrecut ușor, nu viteza. Pe bandă: viteza la care vorbești liniștit, 1% înclinare.', bell: true, half: true, splits: checks, last: true });
       return out;
     }
     case 'thirty':
