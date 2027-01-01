@@ -36,7 +36,7 @@ function testsHtml(day: DayKey): string {
       const last = lastTest(state.tests, t), first = firstTest(state.tests, t), moved = last && first && last.id !== first.id;
       const better = moved ? (t === 'run1k' ? first.value - last.value : last.value - first.value) : 0;
       const note = last ? `${shortDay(last.day)}${t === 'run1k' ? ` · ${speedText(last.value)}` : ''}${moved ? ` · la început ${shown(t, first.value)}` : ''}` : t === 'run1k' ? 'Primul test: duminică, la finalul blocului 1' : 'Primul test: lunea care vine';
-      return `<li data-key="t-${t}"><span><b>${esc(TEST_NAMES[t])}</b><small>${esc(note)}</small></span><em class="${better > 0 ? 'lime' : ''}">${last ? shown(t, last.value) : '—'}</em></li>`;
+      return `<li data-key="t-${t}"><span><b>${esc(TEST_NAMES[t])}</b><small>${esc(note)}</small></span><em class="${better > 0 ? 'won' : ''}">${last ? shown(t, last.value) : '—'}</em></li>`;
     }).join('')}</ul>
   </section>
   <section class="panel">

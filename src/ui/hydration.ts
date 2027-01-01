@@ -15,7 +15,7 @@ export function hydrationHtml(day: DayKey): string {
     : [['Sub 1 oră', '100 ml la 10 minute'], ['Peste 1 oră', 'în plus, 400 ml cu 30 min înainte'], ['Peste 2,5 ore', '800 ml cu 90 min înainte, 400 ml cu 30 min înainte, ~750 ml pe oră']];
   return `<details class="panel fold hyd"><summary><h2>Băutura izotonică<small>${esc(sessions.map((s) => `${s.min} min`).join(' + '))} de antrenament azi</small></h2>${ICON.down}</summary>
     <ul class="hyd-list">${sessions.map((s) => `<li><b>${esc(s.name)} · ${s.min} min</b><span>${esc(drinkFor(s.min, hot))}</span></li>`).join('')}</ul>
-    <div class="chips"><button class="chip${hot ? ' on lime' : ''}" data-act="hyd-hot" aria-pressed="${hot}">Căldură sau transpir mult</button></div>
+    <div class="chips"><button class="chip${hot ? ' on' : ''}" data-act="hyd-hot" aria-pressed="${hot}">Căldură sau transpir mult</button></div>
     <p class="hint">Recuperarea pentru sesiunea următoare începe încă din cea de acum, așa că bei băutură izotonică chiar și la antrenamentele scurte.</p>
     <h3 class="sub">Cât bei</h3>
     <ul class="hyd-list">${rules.map(([a, b]) => `<li><b>${esc(a ?? '')}</b><span>${esc(b ?? '')}</span></li>`).join('')}</ul>

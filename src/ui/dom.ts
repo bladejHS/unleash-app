@@ -101,6 +101,19 @@ export function glide(root: HTMLElement, change: () => void): void {
   });
 }
 
+/** Makes each `.fit` line as wide as its column, like the wood type of a fight poster; a short word stops at about a
+    third of the column, so it does not take the whole screen. offsetWidth, not the box on screen: the entrance scales the
+    lines while they are measured. */
+export function fitLines(root: ParentNode): void {
+  const lines = [...root.querySelectorAll<HTMLElement>('.fit')];
+  for (const x of lines) x.style.fontSize = '100px';
+  const sizes = lines.map((x) => {
+    const room = x.parentElement?.clientWidth ?? 0, wide = x.offsetWidth, cap = Math.min(150, Math.max(96, room * 0.345));
+    return room > 0 && wide > 0 ? Math.min(cap, Math.floor((1000 * room * 0.985) / wide) / 10) : 0;
+  });
+  lines.forEach((x, i) => { const size = sizes[i] ?? 0; if (size > 0) x.style.fontSize = `${size}px`; else x.style.removeProperty('font-size'); });
+}
+
 /** Opens or closes a <details> at the pace of the eye instead of at once. */
 export function fold(box: HTMLDetailsElement): void {
   const head = box.querySelector('summary');

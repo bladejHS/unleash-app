@@ -4,7 +4,7 @@ import { blockOf } from './logic/plan.ts';
 import { sessionFor } from './logic/session.ts';
 import { isKey } from './logic/time.ts';
 import { render, setPainter, state, today, toast as say } from './ui/core.ts';
-import { el, esc, fold, glide, haptic, patch, still } from './ui/dom.ts';
+import { el, esc, fitLines, fold, glide, haptic, patch, still } from './ui/dom.ts';
 import { athActs } from './ui/athletic.ts';
 import { fightActs, fightHtml } from './ui/fight.ts';
 import { ICON } from './ui/icons.ts';
@@ -53,10 +53,13 @@ function paint(): void {
     document.title = title && name !== 'azi' ? `${title} · UNLEASH` : 'UNLEASH';
     if (!first) next.focus({ preventScroll: true });
   }
+  fit();
   bar();
   if (isOpen()) paintSheet();
   if (isPlaying()) paintPlayer();
 }
+
+const fit = () => { const main = app.querySelector<HTMLElement>('main:not(.leave)'); if (main) fitLines(main); };
 
 function bar(): void {
   if (!nav.childElementCount) nav.innerHTML = TABS.map((n) => `<a href="#/${n}" data-page="${n}">${PAGES[n]?.icon ?? ''}<span>${PAGES[n]?.title ?? ''}</span></a>`).join('');
@@ -146,7 +149,14 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function keepData(): void { if ('storage' in navigator) void navigator.storage.persist().catch(() => false); }
 
 setPainter(paint, toast, () => say('Nu mai e loc pe telefon. Fă o copie din Setări.'));
+// the poster is pasted once, when the app opens, not each time its page comes back
+document.body.classList.add('intro');
+window.setTimeout(() => document.body.classList.remove('intro'), 1800);
 render();
+// the lines are measured again with the real letters, which can arrive after the first paint
+void document.fonts.ready.then(fit);
+document.fonts.addEventListener('loadingdone', fit);
+addEventListener('resize', fit);
 if (state.born) keepData();
 linkInit();
 // a corrected pack published since the last visit, opened with the code already typed

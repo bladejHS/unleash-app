@@ -5,28 +5,27 @@ import { planFor, type Block } from '../logic/plan.ts';
 import { blockAt, DELOAD_WEEK } from '../logic/prep.ts';
 import { newId } from '../logic/store.ts';
 import { dayState, doneIds, streak } from '../logic/stats.ts';
-import { daysBetween, longDay, type DayKey } from '../logic/time.ts';
+import { DAY_RO, dayMonth, daysBetween, weekday, type DayKey } from '../logic/time.ts';
 import { act, state, today } from './core.ts';
 import { esc } from './dom.ts';
 import { closeSheet, openSheet } from './sheet.ts';
 import { ICON } from './icons.ts';
 import { hydrationHtml } from './hydration.ts';
-import { blockRow, comboCard, habitHtml, kneeWarn, num, top, warriorHtml, weekOf } from './parts.ts';
+import { blockRow, comboCard, habitHtml, kneeWarn, num, posterLines, posterTitle, tally, top, warriorHtml, weekOf } from './parts.ts';
 
 export function todayHtml(): string {
   const day = today(), plan = planFor(state, day), done = doneIds(state.log, day), st = dayState(state, day), run = streak(state, day);
   const next = plan.blocks.findIndex((b) => !done.has(b.id));
-  const [first = '', ...rest] = plan.title.split(' ');
   const mark = state.days[day] ?? {};
   const p = principleOf(daysBetween(state.born ?? day, day));
   const sleep = mark.sleep, block = blockAt(state, day);
   return `${top()}
-  <section class="hero">
-    <p class="kicker">${esc(longDay(day))} · blocul\u00a0${block.n}, săptămâna\u00a0${block.week}${block.week === DELOAD_WEEK ? ' · deload' : ''}</p>
-    <h1><span>${esc(first)}</span> ${esc(rest.join(' '))}</h1>
-    ${plan.muscles ? `<p class="muscles">${esc(plan.muscles)}</p>` : ''}
-    <ul class="tips">${plan.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
-    <div class="hero-meter"><span class="meter"><i style="--v:${(st.done / Math.max(1, st.total)).toFixed(3)}"></i></span><small>${st.full ? 'Ziua e gata' : `${st.done} din ${st.total} gata`}${run > 1 ? ` · ${run} zile la rând` : ''}</small></div>
+  <section class="poster">
+    <div class="poster-head"><span class="poster-day">${esc(DAY_RO[weekday(day)] ?? '')}</span><p class="poster-when">${esc(dayMonth(day))}<small>Blocul\u00a0${block.n}, săptămâna\u00a0${block.week}</small></p>${block.week === DELOAD_WEEK ? '<span class="stamp">Deload</span>' : ''}</div>
+    ${posterTitle(posterLines(plan.title))}
+    ${plan.muscles ? `<p class="poster-muscles">${esc(plan.muscles)}</p>` : ''}
+    <ul class="tips">${plan.tips.map((t) => `<li>${esc(t)}</li>`).join(' ')}</ul>
+    <div class="poster-foot">${tally(st.done, st.total)}<p>${st.full ? 'Ziua e gata' : `${st.done} din ${st.total} gata`}${run > 1 ? `<small>${run} zile la rând</small>` : ''}</p></div>
   </section>
   ${!state.profile.weightKg ? '<a class="note warn" href="#/setari"><p>Scrie-ți greutatea în Setări: de ea depind săriturile din plan.</p></a>' : ''}
   ${kneeWarn(day)}
@@ -42,7 +41,7 @@ export function todayHtml(): string {
       <div class="mini"><span>Somn azi-noapte</span><div class="stepper small"><button class="round" data-act="sleep" data-by="-0.5" aria-label="Mai puțin">${ICON.minus}</button><b>${sleep !== undefined ? `${num(sleep, 1)} h` : '—'}</b><button class="round" data-act="sleep" data-by="0.5" aria-label="Mai mult">${ICON.plus}</button></div></div>
       <label class="mini"><span>Pași azi</span><input type="text" inputmode="numeric" pattern="[0-9]*" data-change="steps" placeholder="0" value="${mark.steps ? String(mark.steps) : ''}"></label>
     </div>
-    <div class="chips"><button class="chip${mark.cold ? ' on lime' : ''}" data-act="mark" data-k="cold" aria-pressed="${mark.cold === true}">${ICON.cold}<span>Duș rece</span></button><button class="chip${mark.massage ? ' on lime' : ''}" data-act="mark" data-k="massage" aria-pressed="${mark.massage === true}">Masaj</button></div>
+    <div class="chips"><button class="chip${mark.cold ? ' on won' : ''}" data-act="mark" data-k="cold" aria-pressed="${mark.cold === true}">${ICON.cold}<span>Duș rece</span></button><button class="chip${mark.massage ? ' on won' : ''}" data-act="mark" data-k="massage" aria-pressed="${mark.massage === true}">Masaj</button></div>
   </section>
   <a class="panel principle" href="#/minte">
     <p class="kicker">Principiul ${p.n} din 9 · ${esc(p.en)}</p>

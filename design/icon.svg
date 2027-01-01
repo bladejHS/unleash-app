@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <defs><radialGradient id="glow" cx="54%" cy="50%" r="62%"><stop offset="0" stop-color="#18220c"/><stop offset=".7" stop-color="#050505"/></radialGradient></defs>
+  <defs><radialGradient id="glow" cx="54%" cy="50%" r="62%"><stop offset="0" stop-color="#26221d"/><stop offset=".7" stop-color="#12110f"/></radialGradient></defs>
   <rect width="1024" height="1024" fill="url(#glow)"/>
-  <g transform="translate(40.95999999999998 40.95999999999998) scale(0.92)" fill="#c7fe50"><path d="M250 850Q296 468 548 150Q452 520 250 850Z"/><path d="M436 886Q478 500 722 176Q640 548 436 886Z"/><path d="M628 834Q656 560 842 318Q796 592 628 834Z"/></g>
+  <g transform="translate(40.95999999999998 40.95999999999998) scale(0.92)" fill="#d4201a"><path d="M250 850Q296 468 548 150Q452 520 250 850Z"/><path d="M436 886Q478 500 722 176Q640 548 436 886Z"/><path d="M628 834Q656 560 842 318Q796 592 628 834Z"/></g>
 </svg>

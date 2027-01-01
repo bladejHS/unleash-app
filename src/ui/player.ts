@@ -78,6 +78,11 @@ const COUNTED: ReadonlySet<string> = new Set(['ready', 'rest', 'move', 'run', 'w
 /** Tapped through, not timed: no pause, a skip of their own. */
 const TAPPED: ReadonlySet<string> = new Set(['set', 'count', 'lift', 'score', 'trial', 'lap']);
 const QUARTERS: Array<[number, string]> = [[0.25, 'Un sfert'], [0.5, 'Jumătate'], [0.75, 'Ultimul sfert']];
+/** The last ten seconds of a round or a piece turn the screen red, as the light of a gym timer; not on short work, which
+    would be red half the time. */
+const isFinal = (r: Run, p: Phase): boolean => p.tag === 'work' && p.sec >= 30 && p.sec - elapsed(r) <= 10;
+/** The clock, sized by how many characters it has, so that 45:00 fits as well as 2:45. */
+const faceHtml = (text: string): string => `<div class="p-clock" id="pclock" data-len="${text.length}">${text}</div>`;
 
 export function play(s: Session): void {
   if (!s.phases.length) return;
@@ -180,8 +185,10 @@ function tick(): void {
   if (p.calls && t >= r.nextCall && left > 2.5) callNext(r, p, t);
   const face = document.getElementById('pclock');
   const shown = clock(sec > 0 ? Math.ceil(left - 0.05) : t);
-  if (face && face.textContent !== shown) face.textContent = shown;
-  box.querySelector<HTMLElement>('.pv')?.style.setProperty('--p', sec > 0 ? Math.min(1, t / sec).toFixed(4) : '0');
+  if (face && face.textContent !== shown) { face.textContent = shown; face.dataset['len'] = String(shown.length); }
+  const pv = box.querySelector<HTMLElement>('.pv');
+  pv?.style.setProperty('--p', sec > 0 ? Math.min(1, t / sec).toFixed(4) : '0');
+  pv?.classList.toggle('final', isFinal(r, p));
 }
 
 /** 4 in, 7 held, 8 out: the circle grows, waits and empties. */
@@ -335,7 +342,7 @@ function liftBody(r: Run, p: Phase): string {
 }
 
 function bodyHtml(r: Run, p: Phase): string {
-  const t = elapsed(r), sec = lengthOf(p), left = Math.max(0, sec - t), face = `<div class="p-clock" id="pclock">${clock(sec > 0 ? Math.ceil(left - 0.05) : t)}</div>`;
+  const t = elapsed(r), sec = lengthOf(p), left = Math.max(0, sec - t), face = faceHtml(clock(sec > 0 ? Math.ceil(left - 0.05) : t));
   const cue = p.cue ? `<p class="p-cue">${esc(p.cue)}</p>` : '';
   switch (p.tag) {
     case 'lift': return liftBody(r, p);
@@ -364,12 +371,12 @@ function bodyHtml(r: Run, p: Phase): string {
     }
     case 'trial':
       return `<p class="kicker">${esc(p.sub)}</p><h1>${esc(p.title)}</h1>
-        <div class="p-clock" id="pclock">${clock(r.armed ? t : 0)}</div>${cue}
+        ${faceHtml(clock(r.armed ? t : 0))}${cue}
         <button class="wide" data-act="p-trial-go">${r.armed ? 'Am trecut linia' : 'Start'}</button>`;
     case 'lap': {
       const same = p.lap ? r.laps.filter((x) => x.m === p.lap?.m && x.name === p.lap.name) : [], first = same[0];
       return `<p class="kicker">${esc(p.sub)}</p><h1>${esc(p.title)}</h1>
-        <div class="p-clock" id="pclock">${clock(t)}</div>${cue}
+        ${faceHtml(clock(t))}${cue}
         ${first && p.lap && p.lap.m >= 1000 ? `<p class="p-last">Primul km: ${clock(first.sec)}. Ține același timp.</p>` : same.length ? `<p class="p-last">Azi: ${same.map((x) => clock(x.sec)).join(' · ')}</p>` : ''}
         <button class="wide" data-act="p-lap">Gata, am trecut linia</button>`;
     }
@@ -377,7 +384,7 @@ function bodyHtml(r: Run, p: Phase): string {
       const info = p.set, ex = info ? exerciseById(info.id) : undefined;
       if (!info || !ex) return '';
       return `<p class="kicker">${esc(p.sub)} · ${esc(ex.name)}</p><h1>${esc(p.title)}</h1>${cue}
-        <div class="p-clock" id="pclock">${clock(r.armed ? Math.ceil(left - 0.05) : info.target)}</div>
+        ${faceHtml(clock(r.armed ? Math.ceil(left - 0.05) : info.target))}
         <p class="p-last">${r.armed ? 'Ții până la semnal. Dacă cedezi, apasă Stop.' : `Ținta: ${info.target} s. Intri în poziție, apoi Start.`}</p>
         <button class="wide" data-act="p-hold">${r.armed ? 'Stop' : 'Start'}</button>`;
     }
@@ -491,10 +498,10 @@ function playerHtml(): string {
   if (!p) return '';
   const stop = isArmed('p-stop');
   const pause = TAPPED.has(p.tag) || (p.tag === 'hold' && !r.armed) ? '' : `<button class="round" data-act="p-pause" aria-label="${r.paused !== null ? 'Continuă' : 'Pauză'}">${r.paused !== null ? ICON.play : ICON.pause}</button>`;
-  return `<div class="pv t-${p.tag}${r.paused !== null ? ' paused' : ''}" tabindex="-1">
+  return `<div class="pv t-${p.tag}${r.paused !== null ? ' paused' : ''}${isFinal(r, p) ? ' final' : ''}" tabindex="-1">
     <header class="p-top"><button class="round${stop ? ' armed' : ''}" data-act="p-stop" aria-label="Oprește">${ICON.close}</button><div class="p-name"><b>${esc(r.s.title)}</b>${stop ? '<span>Apasă din nou ca să oprești</span>' : r.paused !== null ? '<span>Pe pauză</span>' : ''}</div>${pause || '<i class="round"></i>'}</header>
     <div class="p-bar"><i></i></div>
-    <div class="p-main">${bodyHtml(r, p)}</div>
+    <div class="p-main" data-key="ph${r.i}">${bodyHtml(r, p)}</div>
     ${footHtml(r, p)}
   </div>`;
 }

@@ -5,6 +5,7 @@ import type { Rules, Stance } from '../logic/types.ts';
 import { act, go, render, state, toast, today } from './core.ts';
 import { esc } from './dom.ts';
 import { MARK } from './icons.ts';
+import { posterTitle } from './parts.ts';
 
 export const isStart = (): boolean => state.born === null;
 
@@ -13,8 +14,10 @@ export function startHtml(): string {
   const seg = <T extends string>(name: string, current: T, options: Array<[T, string]>) =>
     `<div class="chips seg">${options.map(([v, label]) => `<button type="button" class="chip${v === current ? ' on' : ''}" data-act="start-${name}" data-v="${v}" aria-pressed="${v === current}">${esc(label)}</button>`).join('')}</div>`;
   return `<section class="start">
-    <div class="start-mark">${MARK}</div>
-    <h1><span>Unleash</span><br>your inner beast</h1>
+    <div class="poster">
+      <div class="poster-head">${MARK}<p class="poster-when">Planul de 7 zile<small>Kickboxing, sală, alergare și minte</small></p></div>
+      ${posterTitle(['Unleash', 'your inner', 'beast'])}
+    </div>
     <p class="lead">Planul de 7 zile din carte, făcut pentru kickboxing și pentru un luptător înalt: runde cu apel, calistenie care crește singură, mintea și refacerea.</p>
     <form data-form="start" class="start-form">
       <div class="two">

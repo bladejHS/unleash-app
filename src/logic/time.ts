@@ -25,7 +25,9 @@ export const DAY_RO = ['Luni', 'Marți', 'Miercuri', 'Joi', 'Vineri', 'Sâmbăt�
 export const DAY_EN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const MONTHS = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie'];
 
-export const longDay = (k: DayKey): string => { const d = dateOf(k); return `${DAY_RO[weekday(k)] ?? ''}, ${d.getDate()} ${MONTHS[d.getMonth()] ?? ''}`; };
+/** "30 decembrie". */
+export const dayMonth = (k: DayKey): string => { const d = dateOf(k); return `${d.getDate()} ${MONTHS[d.getMonth()] ?? ''}`; };
+export const longDay = (k: DayKey): string => `${DAY_RO[weekday(k)] ?? ''}, ${dayMonth(k)}`;
 export const shortDay = (k: DayKey): string => { const d = dateOf(k); return `${d.getDate()} ${(MONTHS[d.getMonth()] ?? '').slice(0, 3)}.`; };
 
 /** 75 → "1:15". */

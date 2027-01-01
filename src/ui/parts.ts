@@ -17,6 +17,27 @@ import { strikes } from './player.ts';
 
 export const top = (): string => `<header class="top"><a class="brand" href="#/azi">${MARK}<b>Unleash</b></a><a class="round" href="#/setari" aria-label="Setări">${ICON.gear}</a></header>`;
 
+/** A title as the lines of a poster: "Combat & Speed" → "Combat", "& Speed"; "Upper Body 1" → "Upper", "Body 1". */
+export function posterLines(title: string): string[] {
+  const at = title.indexOf(' & ');
+  if (at > 0) return [title.slice(0, at), title.slice(at + 1)];
+  const [first = '', ...rest] = title.split(' ');
+  return rest.length ? [first, rest.join(' ')] : [first];
+}
+/** The lines are sized by fitLines once the letters have loaded. */
+export const posterTitle = (lines: string[]): string => `<h1 class="poster-title">${lines.map((x) => `<span class="fit">${esc(x)}</span>`).join('')}</h1>`;
+
+/** Blocks done out of all, as strokes counted on a wall; when all are done, one red stroke cuts them. */
+export function tally(done: number, total: number): string {
+  const gap = 9, wide = Math.max(1, total) * gap + 8;
+  const strokes = Array.from({ length: total }, (_, i) => {
+    const x = 6 + i * gap, lean = i % 2 ? 0.9 : -0.7;
+    return `<path class="${i < done ? 'on' : ''}" style="--i:${i}" d="M${x} 5L${(x + lean).toFixed(1)} 31"/>`;
+  }).join('');
+  const cut = total > 0 && done >= total ? `<path class="cut" d="M1 27L${wide - 1} 9"/>` : '';
+  return `<svg class="tally" viewBox="0 0 ${wide} 36" width="${wide}" height="36" aria-hidden="true">${strokes}${cut}</svg>`;
+}
+
 export const num = (n: number, digits = 0): string => n.toLocaleString('ro-RO', { maximumFractionDigits: digits });
 
 /** What a saved session was, in a few words. */
@@ -80,7 +101,7 @@ export function comboCard(c: Combo | undefined, day: DayKey, kicker = 'Combinaț
 
 export function warriorHtml(day: DayKey): string {
   const w = state.days[day]?.warrior;
-  return `<div class="ask"><p>Victimă sau războinic?</p><div class="seg"><button class="chip${w === false ? ' on' : ''}" data-act="warrior" data-v="0" aria-pressed="${w === false}">Victimă</button><button class="chip${w ? ' on lime' : ''}" data-act="warrior" data-v="1" aria-pressed="${w === true}">Războinic</button></div>
+  return `<div class="ask"><p>Victimă sau războinic?</p><div class="seg"><button class="chip${w === false ? ' on' : ''}" data-act="warrior" data-v="0" aria-pressed="${w === false}">Victimă</button><button class="chip${w ? ' on won' : ''}" data-act="warrior" data-v="1" aria-pressed="${w === true}">Războinic</button></div>
     ${w === false ? '<small>Atunci schimbă ceva chiar acum: începe cu primul lucru de azi, cât de mic.</small>' : w ? '<small>Îndoielile pot veni. Războinicul face oricum ce trebuie.</small>' : ''}</div>`;
 }
 
@@ -91,7 +112,7 @@ export function habitHtml(day: DayKey, full = false): string {
     return `<li class="${on ? 'on' : ''}${mark ? ' mark' : ''}${d === st.run + (st.doneToday ? 0 : 1) ? ' now' : ''}"></li>`;
   }).join('')}</ol>` : '';
   return `<div class="habit">
-    <div class="habit-top"><span><b>${esc(h.name)}</b><small>${st.run ? `${st.run} ${st.run === 1 ? 'zi' : 'zile'} la rând` : 'Șirul pornește azi'}${st.next ? ` · pragul următor: ${st.next.day}` : ' · 28 de zile bătute în cuie'}</small></span><em class="${st.doneToday ? 'lime' : ''}">${num(st.today)}<small>/${num(h.target)}</small></em></div>
+    <div class="habit-top"><span><b>${esc(h.name)}</b><small>${st.run ? `${st.run} ${st.run === 1 ? 'zi' : 'zile'} la rând` : 'Șirul pornește azi'}${st.next ? ` · pragul următor: ${st.next.day}` : ' · 28 de zile bătute în cuie'}</small></span><em class="${st.doneToday ? 'won' : ''}">${num(st.today)}<small>/${num(h.target)}</small></em></div>
     <span class="meter"><i style="--v:${share.toFixed(3)}"></i></span>
     ${dots}
     <div class="acts"><button class="pill" data-act="reps" data-n="5">+5</button><button class="pill" data-act="reps" data-n="10">+10</button><button class="pill" data-act="reps" data-n="25">+25</button><button class="pill full" data-act="tool" data-tool="count">${ICON.count}<span>Numărător</span></button></div>
