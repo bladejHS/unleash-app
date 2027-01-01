@@ -11,6 +11,7 @@ import { ICON } from './ui/icons.ts';
 import { BOOK_URL, liftActs, liftInputs, startLift } from './ui/lift.ts';
 import { linkActs, linkForms, linkInit } from './ui/link.ts';
 import { mindActs, mindForms, mindHtml, mindInputs } from './ui/mindpage.ts';
+import { isOpening, onOpening, opening } from './ui/opening.ts';
 import { isPlaying, paintPlayer, play, playerActs, playerChanges, playerInputs } from './ui/player.ts';
 import { progressActs, progressForms, progressHtml } from './ui/progresspage.ts';
 import { importBackup, settingActs, settingChanges, settingForms, settingsHtml } from './ui/settings.ts';
@@ -74,9 +75,11 @@ function bar(): void {
 }
 
 // ---- the line that tells what was done, and takes it back
-let toastTimer = 0;
+let toastTimer = 0, held: [string, (() => void) | null] | null = null;
 function toast(text: string, undo: (() => void) | null): void {
   const quiet = () => toastBox.classList.remove('on');
+  // under the opening it would be lost: it waits for the app to be seen
+  if (isOpening()) { held = text ? [text, undo] : null; return; }
   if (!text) { quiet(); return; }
   toastBox.innerHTML = `<span>${esc(text)}</span>${undo ? '<button>Înapoi</button>' : ''}`;
   toastBox.querySelector('button')?.addEventListener('click', () => { haptic(); undo?.(); quiet(); });
@@ -149,10 +152,13 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function keepData(): void { if ('storage' in navigator) void navigator.storage.persist().catch(() => false); }
 
 setPainter(paint, toast, () => say('Nu mai e loc pe telefon. Fă o copie din Setări.'));
-// the poster is pasted once, when the app opens, not each time its page comes back
-document.body.classList.add('intro');
-window.setTimeout(() => document.body.classList.remove('intro'), 1800);
+// the poster is pasted once, when the app is first seen (after the opening's film), not each time its page comes back
+onOpening(() => {
+  document.body.classList.add('intro');
+  window.setTimeout(() => document.body.classList.remove('intro'), 1800);
+}, () => { if (held) { const [text, undo] = held; held = null; toast(text, undo); } });
 render();
+opening();
 // the lines are measured again with the real letters, which can arrive after the first paint
 void document.fonts.ready.then(fit);
 document.fonts.addEventListener('loadingdone', fit);
@@ -167,7 +173,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   worker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => { /* private window: only the use without a connection is lost */ });
   // An app on the home screen is resumed from memory, not launched again: it asks for a new version each time it
   // comes back, and takes it when nothing is in progress.
-  const busy = () => isPlaying() || isOpen() || isStart() || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName ?? '');
+  const busy = () => isPlaying() || isOpen() || isStart() || isOpening() || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName ?? '');
   let waiting = false;
   const renew = () => { waiting = busy(); if (!waiting) location.reload(); };
   document.addEventListener('visibilitychange', () => {

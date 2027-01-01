@@ -597,5 +597,15 @@ main.arrive .bars i { animation: rise .8s var(--ease) .12s backwards; }
   .tools { grid-template-columns: 1fr; }
   .tool { min-height: 0; }
 }
+/* ---- the opening: a film on a canvas (src/opening), once a day; where it cannot play, the mark strikes */
+#opening { position: fixed; inset: 0; z-index: 150; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); overflow: hidden; background: var(--page); cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; }
+#opening.film { background: none; }
+#opening.out { pointer-events: none; }
+#opening canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+#opening > svg { position: absolute; left: calc(50% - 32px); top: calc(50% - 32px); width: 64px; height: 64px; }
+/* a film that starts at once is not preceded by the mark */
+#opening.wait > svg { opacity: .5; animation: mark .3s ease .6s both; }
+#opening.strike > svg { animation: slam .46s var(--hit) both; }
+body.covered :is(#app, #nav) { visibility: hidden; }
 /* no transition at all rather than a very short one: every change would start one, on every property */
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition: none !important; } }

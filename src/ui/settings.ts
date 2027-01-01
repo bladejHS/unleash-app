@@ -12,6 +12,7 @@ import { act, adopt, isArmed, state, toast, today, twice, render } from './core.
 import { esc, haptic } from './dom.ts';
 import { ICON } from './icons.ts';
 import { linkHtml } from './link.ts';
+import { opening } from './opening.ts';
 import { num, top } from './parts.ts';
 
 const seg = <T extends string>(act: string, current: T, options: Array<[T, string]>): string =>
@@ -67,6 +68,11 @@ export function settingsHtml(build: string): string {
   ${gymHtml()}
   ${linkHtml()}
   <section class="panel">
+    <h2 class="ph-title">Deschiderea</h2>
+    <p class="hint first">Filmul de la pornire rulează o dată pe zi, la prima deschidere. O atingere îl sare.</p>
+    <button class="pill" data-act="film">${ICON.play}<span>Arată filmul acum</span></button>
+  </section>
+  <section class="panel">
     <h2 class="ph-title">Datele</h2>
     <p class="hint first">Totul stă doar pe telefonul tău. Fă din când în când o copie, mai ales înainte să ștergi aplicația de pe ecran.</p>
     <div class="acts"><button class="pill full" data-act="export">${ICON.out}<span>Fac o copie</span></button><label class="pill">${ICON.in}<span>Aduc o copie</span><input type="file" accept="application/json,.json" data-file="backup"></label></div>
@@ -102,6 +108,7 @@ export const settingActs: Record<string, (d: DOMStringMap) => void> = {
   ppl(d) { const v = d['v']; if (v === 'auto' || v === '18' || v === '19' || v === '20') act(() => { state.settings.ppl = v; }, v === 'auto' ? 'Programul se alege singur' : `Programul ${v}`); },
   dbmax(d) { const v = Number(d['v']); if (Number.isFinite(v) && v >= 10 && v <= 100) act(() => { state.settings.dbMax = v; }); },
   'test-voice'() { wake(); speak('Jab, cross, low kick, pivot'); },
+  film() { opening(true); },
   export() { download(`unleash-${today()}.json`, written(state)); toast('Copia e gata. Păstreaz-o în Fișiere sau în iCloud.'); },
   reset() {
     if (!twice('reset')) { render(); return; }
