@@ -136,7 +136,7 @@ function enter(over: number): void {
   r.t0 = performance.now() - over * 1000;
   r.fired.clear(); r.call = null; r.armed = false; r.prev = null;
   r.nextCall = p.calls === 'react' ? 2.5 : 3;
-  r.pool = p.calls === 'combo' ? poolFor(p.theme ?? 'basics', r.s.opts) : p.calls === 'only' ? [comboById(r.s.only ?? '')].filter((c): c is Combo => c !== undefined) : null;
+  r.pool = p.calls === 'combo' ? poolFor(p.theme ?? 'basics', r.s.opts, r.s.mode === 'bag') : p.calls === 'only' ? [comboById(r.s.only ?? '')].filter((c): c is Combo => c !== undefined) : null;
   if (p.set) r.reps = p.set.target;
   if (p.score) r.reps = p.score.target;
   if (p.lift) primeLift(r, p.lift);

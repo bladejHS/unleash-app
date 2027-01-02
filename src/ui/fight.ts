@@ -1,11 +1,12 @@
 /* The fighting side in three parts: the tools with the caller, with the level of the library and the combination of
-   the week; every combination, each with its note and the coach or the fight it comes from; the rules of a tall
-   fighter. */
-import { allowed, CAT_NAMES, CATS, COMBOS, comboById, LEVEL_AT, RULE_NAMES, RULE_NOTES, TALL_RULES, THEMES, usesLegs, type Level, type ThemeId } from '../logic/combos.ts';
+   the week; the best combinations for a fighter of about 2 m, ranked, with the rules of a tall fighter; every
+   combination, each with its note and the coach or the fight it comes from. */
+import { allowed, CAT_NAMES, CATS, COMBOS, comboById, LEVEL_AT, RULE_NAMES, RULE_NOTES, TALL_RULES, THEMES, usesLegs, type Level, type Ref, type ThemeId } from '../logic/combos.ts';
 import { jumpsGate, kneeSore } from '../logic/plan.ts';
 import { MIX, TOOL_NAMES, toolDefaults, toolSession, type ToolId } from '../logic/session.ts';
 import { comboLevel, fightRounds } from '../logic/stats.ts';
 import { clock } from '../logic/time.ts';
+import type { Rules } from '../logic/types.ts';
 import { wake, speak } from './audio.ts';
 import { render, state, today, ui } from './core.ts';
 import { esc, haptic } from './dom.ts';
@@ -16,9 +17,9 @@ import { closeSheet, openSheet } from './sheet.ts';
 import { subsHtml } from './subs.ts';
 
 const LEVEL_TEXT: Record<Level, string> = {
-  1: 'Lovituri simple și combinații de două: jab, teep, low kick, check.',
+  1: 'Lovituri simple și combinații de două: teep, jab, low kick, check.',
   2: 'Combinațiile de trei, contrele și genunchii la intrare.',
-  3: 'Lanțurile lungi, clinciul scurt, high kick-ul și contrele fine.',
+  3: 'Lanțurile lungi, contrele fine, high kick-ul și, unde regulile îl permit, clinciul scurt.',
 };
 
 const TOOLS: Array<{ id: ToolId; icon: string; text: string }> = [
@@ -29,6 +30,29 @@ const TOOLS: Array<{ id: ToolId; icon: string; text: string }> = [
   { id: 'rope', icon: ICON.rope, text: 'Coarda, când aterizările sunt permise' },
   { id: 'timer', icon: ICON.timer, text: 'Doar clopoțelul și toaca, fără apel' },
 ];
+
+const TOP_INTRO = 'Din meciurile lui Schilt (2,12 m), Ben Saddik (2,05 m), Hari (1,98 m) și Verhoeven (1,96 m), din sfaturile antrenorilor lor și din singurul studiu despre ce a câștigat la greii din K-1. Serii scurte, cu ieșire la final, fără sărituri.';
+
+const source = (r: Ref): string => (r.url
+  ? `<a class="source" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${ICON.link}<span>${esc(r.t)}</span></a>`
+  : `<p class="source">${esc(r.t)}</p>`);
+
+function topHtml(level: Level, rules: Rules): string {
+  const ranked = COMBOS.flatMap((c) => (c.top ? [{ c, t: c.top }] : [])).sort((a, b) => a.t.n - b.t.n || a.c.level - b.c.level);
+  const rows = ranked.map(({ c, t }) => {
+    const ok = allowed(c, rules);
+    const tag = !ok ? `<em class="lvl">nu la ${esc(RULE_NAMES[rules])}</em>` : c.level > level ? `<em class="lvl">${ICON.lock}<span>Nivelul ${c.level}</span></em>` : '';
+    return `<li><button class="lib-row top-row${ok ? '' : ' off'}" data-act="combo" data-id="${c.id}">
+      <span class="top-n">${t.n}</span>
+      <span><b>${esc(c.name)}</b><small>${esc(c.seq.join(' · '))}</small><span class="why">${esc(t.why)}</span><i>${esc(t.who)}</i></span>
+      ${tag}
+    </button></li>`;
+  }).join('');
+  return `<p class="lead first">${esc(TOP_INTRO)}</p>
+  <div class="acts top-acts"><button class="pill full" data-act="tool-top" data-tool="shadow">${ICON.shadow}<span>Shadow cu topul</span></button><button class="pill" data-act="tool-top" data-tool="bag">${ICON.bag}<span>Sac cu topul</span></button></div>
+  <section class="part"><h3>Cele mai bune pentru 2 m</h3><ol class="lib top-list">${rows}</ol></section>
+  <section class="part"><h3>Cum le folosești</h3><section class="panel"><ol class="rules">${TALL_RULES.map((r) => `<li><b>${esc(r.t)}</b><span>${esc(r.p)}</span>${r.ref ? source(r.ref) : ''}</li>`).join('')}</ol></section></section>`;
+}
 
 export function fightHtml(): string {
   const day = today(), level = comboLevel(state.log), rounds = fightRounds(state.log), next: Level | null = level < 3 ? (level === 1 ? 2 : 3) : null;
@@ -56,25 +80,25 @@ export function fightHtml(): string {
   ${comboCard(week, day)}`;
   const library = `<p class="lead first">${esc(RULE_NOTES[rules])}${hidden ? ` ${hidden} combinații nu sunt permise la ${esc(RULE_NAMES[rules])} și nu apar.` : ''}</p>
   ${lib}`;
-  const tall = `<section class="panel"><ol class="rules">${TALL_RULES.map((r) => `<li><b>${esc(r.t)}</b><span>${esc(r.p)}</span></li>`).join('')}</ol></section>`;
   return `${top()}
   ${hero('Lupte', 'Kickboxing', 'pentru un om înalt')}
   <div class="chips tags"><a class="chip" href="#/setari">${esc(RULE_NAMES[rules])}</a><a class="chip" href="#/setari">${state.profile.stance === 'orthodox' ? 'Gardă ortodoxă' : 'Gardă southpaw'}</a>${state.profile.heightCm ? `<a class="chip" href="#/setari">${state.profile.heightCm} cm</a>` : ''}</div>
-  ${subsHtml('lupte', PARTS, (id) => (id === 'lib' ? library : id === 'tall' ? tall : tools))}`;
+  ${subsHtml('lupte', PARTS, (id) => (id === 'lib' ? library : id === 'tall' ? topHtml(level, rules) : tools))}`;
 }
 
-const PARTS = [{ id: 'tools', title: 'Unelte' }, { id: 'lib', title: 'Biblioteca' }, { id: 'tall', title: 'Omul înalt' }];
+const PARTS = [{ id: 'tools', title: 'Unelte' }, { id: 'tall', title: 'Top 2 m' }, { id: 'lib', title: 'Biblioteca' }];
 
 export function comboSheet(id: string): void {
   openSheet(() => {
     const c = comboById(id);
     if (!c) return '';
-    const level = comboLevel(state.log), kicks = !kneeSore(state.log, today());
-    return `<div class="title"><div><p class="kicker">${esc(CAT_NAMES[c.cat])} · nivelul ${c.level}</p><h2>${esc(c.name)}</h2></div></div>
+    const level = comboLevel(state.log), kicks = !kneeSore(state.log, today()), rules = state.profile.rules;
+    return `<div class="title"><div><p class="kicker">${esc(CAT_NAMES[c.cat])} · nivelul ${c.level}${c.top ? ` · locul ${c.top.n} la 2 m` : ''}</p><h2>${esc(c.name)}</h2></div></div>
       ${strikes(c.seq)}
       <p class="lead">${esc(c.note)}</p>
-      ${c.ref ? (c.ref.url ? `<a class="source" href="${esc(c.ref.url)}" target="_blank" rel="noopener noreferrer">${ICON.link}<span>${esc(c.ref.t)}</span></a>` : `<p class="source">${esc(c.ref.t)}</p>`) : ''}
-      ${c.level > level ? `<p class="hint">Intră în apel la nivelul ${c.level}, după ${LEVEL_AT[c.level]} runde. O poți exersa de aici oricând.</p>` : ''}
+      ${c.ref ? source(c.ref) : ''}
+      ${!allowed(c, rules) ? `<p class="hint warn">Nu e permisă la ${esc(RULE_NAMES[rules])}: apelul n-o dă. O poți exersa de aici.</p>` : c.level > level ? `<p class="hint">Intră în apel la nivelul ${c.level}, după ${LEVEL_AT[c.level]} runde. O poți exersa de aici oricând.</p>` : ''}
+      ${c.bag ? '<p class="hint">Apelul o dă doar la sac: e exercițiu de tipar și de condiție, nu o serie de meci.</p>' : ''}
       ${usesLegs(c) && !kicks ? '<p class="hint warn">Genunchiul a durut: o exersezi după ce nota scade sub 5.</p>' : ''}
       <div class="acts"><button class="pill" data-act="say" data-id="${c.id}">${ICON.voice}<span>Ascultă</span></button><button class="pill full" data-act="drill" data-id="${c.id}">${ICON.play}<span>Exersează 3 min</span></button></div>`;
   });
@@ -115,6 +139,7 @@ export const fightActs: Record<string, (d: DOMStringMap) => void> = {
     const t = (['shadow', 'bag', 'react', 'feet', 'rope', 'timer', 'breath', 'medit', 'visual', 'shower', 'neck', 'cooldown', 'mobility', 'count'] satisfies ToolId[]).find((x) => x === id);
     if (t) startTool(t);
   },
+  'tool-top'(d) { ui.tool = { ...toolDefaults(d['tool'] === 'bag' ? 'bag' : 'shadow'), theme: 'top' }; toolSheet(); },
   'tool-set'(d) {
     const k = d['k'], v = Number(d['v']);
     if (!Number.isFinite(v)) return;

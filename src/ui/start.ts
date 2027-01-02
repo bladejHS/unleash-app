@@ -1,5 +1,5 @@
 /* The first opening: a few questions, then the plan of today. */
-import { RULE_NAMES, RULE_NOTES } from '../logic/combos.ts';
+import { RULE_LIST, RULE_NAMES, RULE_NOTES } from '../logic/combos.ts';
 import { monday } from '../logic/time.ts';
 import type { Rules, Stance } from '../logic/types.ts';
 import { act, go, render, state, toast, today } from './core.ts';
@@ -11,8 +11,8 @@ export const isStart = (): boolean => state.born === null;
 
 export function startHtml(): string {
   const p = state.profile;
-  const seg = <T extends string>(name: string, current: T, options: Array<[T, string]>) =>
-    `<div class="chips seg">${options.map(([v, label]) => `<button type="button" class="chip${v === current ? ' on' : ''}" data-act="start-${name}" data-v="${v}" aria-pressed="${v === current}">${esc(label)}</button>`).join('')}</div>`;
+  const seg = <T extends string>(name: string, current: T, options: Array<[T, string]>, grid = false) =>
+    `<div class="chips seg${grid ? ' grid' : ''}">${options.map(([v, label]) => `<button type="button" class="chip${v === current ? ' on' : ''}" data-act="start-${name}" data-v="${v}" aria-pressed="${v === current}">${esc(label)}</button>`).join('')}</div>`;
   return `<section class="start">
     <div class="poster">
       ${RIP}
@@ -27,7 +27,7 @@ export function startHtml(): string {
       </div>
       <small class="hint">Greutatea decide săriturile: sub 120 kg vin din carte, peste, aceeași muncă pe sol.</small>
       <div class="field"><span>Garda</span>${seg<Stance>('stance', p.stance, [['orthodox', 'Ortodoxă'], ['southpaw', 'Southpaw']])}</div>
-      <div class="field"><span>Reguli</span>${seg<Rules>('rules', p.rules, [['k1', RULE_NAMES.k1], ['lowkick', RULE_NAMES.lowkick], ['fullcontact', RULE_NAMES.fullcontact]])}<small class="hint">${esc(RULE_NOTES[p.rules])}</small></div>
+      <div class="field"><span>Reguli</span>${seg<Rules>('rules', p.rules, RULE_LIST.map((r): [Rules, string] => [r, RULE_NAMES[r]]), true)}<small class="hint">${esc(RULE_NOTES[p.rules])}</small></div>
       <label class="field"><span>De ce te antrenezi? Poți scrie și mai târziu.</span><textarea name="why" rows="3" placeholder="Motivul pe care îl vezi înainte de o sesiune grea">${esc(state.why)}</textarea></label>
       <button class="wide" type="submit">Încep</button>
       <p class="hint center">Datele rămân doar pe telefonul tău.</p>
@@ -37,7 +37,7 @@ export function startHtml(): string {
 
 export const startActs: Record<string, (d: DOMStringMap) => void> = {
   'start-stance'(d) { const v = d['v']; if (v === 'orthodox' || v === 'southpaw') { state.profile.stance = v; render(); } },
-  'start-rules'(d) { const v = d['v']; if (v === 'k1' || v === 'lowkick' || v === 'fullcontact') { state.profile.rules = v; render(); } },
+  'start-rules'(d) { const v = RULE_LIST.find((r) => r === d['v']); if (v) { state.profile.rules = v; render(); } },
 };
 
 export const startForms: Record<string, (form: HTMLFormElement) => void> = {

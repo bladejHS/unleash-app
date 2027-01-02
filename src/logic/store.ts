@@ -13,7 +13,7 @@ const pick = <T extends string>(x: unknown, options: readonly T[], d: T): T => o
 const KINDS: readonly EntryKind[] = ['rounds', 'workout', 'lift', 'prep', 'pace', 'routine', 'intervals', 'run', 'breath', 'meditation', 'shower', 'walk', 'cond'];
 const TESTS: readonly TestId[] = ['squats', 'situps', 'pushups', 'pullups', 'run1k'];
 const PPL: readonly PplPick[] = ['auto', '18', '19', '20'];
-const RULES: readonly Rules[] = ['k1', 'lowkick', 'fullcontact'];
+const RULES: readonly Rules[] = ['k1', 'k1clinch', 'lowkick', 'fullcontact'];
 const STANCES: readonly Stance[] = ['orthodox', 'southpaw'];
 const AUTO: readonly Auto[] = ['auto', 'on', 'off'];
 const PACES: readonly Pace[] = ['calm', 'normal', 'fast'];

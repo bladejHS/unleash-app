@@ -1,8 +1,9 @@
 import type { DayKey } from './time.ts';
 
 export type Stance = 'orthodox' | 'southpaw';
-/** K-1: punches, kicks, knees and a short clinch. Low-kick: no knees. Full contact: kicks above the belt only. */
-export type Rules = 'k1' | 'lowkick' | 'fullcontact';
+/** K-1: punches, kicks and knees, no hold (WAKO, 2026). K-1 with the clinch: a hold for a single knee (Glory). Low-kick:
+ *  no knees, leg kicks on the thigh only. Full contact: kicks above the belt only. */
+export type Rules = 'k1' | 'k1clinch' | 'lowkick' | 'fullcontact';
 export type Auto = 'auto' | 'on' | 'off';
 export type Pace = 'calm' | 'normal' | 'fast';
 /** The three lifting days of the week, from the Push/Pull/Legs programs of "The Muscle Ladder". */

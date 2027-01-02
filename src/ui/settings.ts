@@ -1,7 +1,7 @@
 /* Who the athlete is, how the caller speaks, how the plan bends, the book and the gym, the link with NUTRIX, and the
    copy of everything. */
 import { savedPack } from '../logic/bookstore.ts';
-import { RULE_NAMES, RULE_NOTES } from '../logic/combos.ts';
+import { RULE_LIST, RULE_NAMES, RULE_NOTES } from '../logic/combos.ts';
 import { jumpsGate, LAND_MAX_KG } from '../logic/plan.ts';
 import { speedText } from '../logic/prep.ts';
 import { fresh, parse, written } from '../logic/store.ts';
@@ -15,8 +15,8 @@ import { linkHtml } from './link.ts';
 import { opening } from './opening.ts';
 import { hero, num, top } from './parts.ts';
 
-const seg = <T extends string>(act: string, current: T, options: Array<[T, string]>): string =>
-  `<div class="chips seg">${options.map(([v, label]) => `<button class="chip${v === current ? ' on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${v === current}">${esc(label)}</button>`).join('')}</div>`;
+const seg = <T extends string>(act: string, current: T, options: Array<[T, string]>, grid = false): string =>
+  `<div class="chips seg${grid ? ' grid' : ''}">${options.map(([v, label]) => `<button class="chip${v === current ? ' on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${v === current}">${esc(label)}</button>`).join('')}</div>`;
 const toggle = (key: string, on: boolean, label: string, note = ''): string =>
   `<button class="toggle${on ? ' on' : ''}" data-act="flag" data-k="${key}" role="switch" aria-checked="${on}"><span>${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</span><i></i></button>`;
 
@@ -47,7 +47,7 @@ export function settingsHtml(build: string): string {
       <button class="pill full span" type="submit">Salvez</button>
     </form>
     <div class="field"><span>Garda</span>${seg<Stance>('stance', p.stance, [['orthodox', 'Ortodoxă (stângul în față)'], ['southpaw', 'Southpaw (dreptul în față)']])}</div>
-    <div class="field"><span>Regulile după care te antrenezi</span>${seg<Rules>('rules', p.rules, [['k1', RULE_NAMES.k1], ['lowkick', RULE_NAMES.lowkick], ['fullcontact', RULE_NAMES.fullcontact]])}<small class="hint">${esc(RULE_NOTES[p.rules])}</small></div>
+    <div class="field"><span>Regulile după care te antrenezi</span>${seg<Rules>('rules', p.rules, RULE_LIST.map((r): [Rules, string] => [r, RULE_NAMES[r]]), true)}<small class="hint">${esc(RULE_NOTES[p.rules])}</small></div>
   </section>
   <section class="panel">
     <h2 class="ph-title">Apelul</h2>
@@ -94,7 +94,7 @@ function download(name: string, text: string): void {
 
 export const settingActs: Record<string, (d: DOMStringMap) => void> = {
   stance(d) { const v = d['v']; if (v === 'orthodox' || v === 'southpaw') act(() => { state.profile.stance = v; }); },
-  rules(d) { const v = d['v']; if (v === 'k1' || v === 'lowkick' || v === 'fullcontact') act(() => { state.profile.rules = v; }, `Reguli: ${RULE_NAMES[v]}`); },
+  rules(d) { const v = RULE_LIST.find((r) => r === d['v']); if (v) act(() => { state.profile.rules = v; }, `Reguli: ${RULE_NAMES[v]}`); },
   pace(d) { const v = d['v']; if (v === 'calm' || v === 'normal' || v === 'fast') { act(() => { state.settings.pace = v; }); haptic(); } },
   rate(d) { const v = Number(d['v']); if (Number.isFinite(v)) act(() => { state.settings.rate = v; }); },
   rest(d) { const v = Number(d['v']); if (Number.isFinite(v)) act(() => { state.settings.restSec = v; }); },

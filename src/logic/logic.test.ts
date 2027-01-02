@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { allowed, COMBOS, FOCUS, LEARN, learnOrder, levelFor, poolFor, reactCues, roundThemes, usesLegs, weekCombo, type Level } from './combos.ts';
+import { allowed, comboById, COMBOS, FOCUS, isKick, isPunch, LEARN, learnOrder, legStrike, levelFor, poolFor, reactCues, roundThemes, usesLegs, weekCombo, type CallOpts, type Level, type ThemeId } from './combos.ts';
 import { ALL_EXERCISES, workoutById } from './exercises.ts';
 import { principleOf, PRINCIPLES } from './mind.ts';
 import { jumpsGate, kneeSore, nextRunStage, planFor, RUN_SEC, RUN_STEPS, runSegments } from './plan.ts';
@@ -124,19 +124,19 @@ test('combinations: rules, knees and levels decide what the caller uses', () => 
   assert.equal(new Set(COMBOS.map((c) => c.id)).size, COMBOS.length);
   for (const id of LEARN) assert.ok(COMBOS.some((c) => c.id === id), id);
   assert.equal(new Set(LEARN).size, LEARN.length);
-  const knee = COMBOS.find((c) => c.id === 'kb-jab-knee'), low = COMBOS.find((c) => c.id === 'kb-12-low');
+  const knee = COMBOS.find((c) => c.id === 'kb-jab-knee'), low = COMBOS.find((c) => c.id === 'kb-123-low');
   assert.ok(knee && low);
   assert.equal(allowed(knee, 'lowkick'), false);
   assert.equal(allowed(low, 'lowkick'), true);
   assert.equal(allowed(low, 'fullcontact'), false);
   assert.ok(learnOrder('fullcontact').every((c) => !c.seq.some((x) => /Knee|Low Kick|Check|Clinch/.test(x))));
   assert.equal(weekCombo(0, 'k1')?.id, 'kb-teep');
-  assert.equal(weekCombo(LEARN.length, 'k1')?.id, 'kb-teep');
+  assert.equal(weekCombo(learnOrder('k1').length, 'k1')?.id, 'kb-teep');
   assert.equal(levelFor(0), 1);
   assert.equal(levelFor(30), 2);
   assert.equal(levelFor(90), 3);
   // every round of every block draws from at least two combinations, for every set of rules, level and knee
-  const rules: Rules[] = ['k1', 'lowkick', 'fullcontact'];
+  const rules: Rules[] = ['k1', 'k1clinch', 'lowkick', 'fullcontact'];
   for (const r of rules) for (const level of [1, 2, 3] satisfies Level[]) for (const kicks of [true, false]) {
     const o = { rules: r, kicks, level };
     for (const [focus] of Object.entries(FOCUS)) {
@@ -150,6 +150,43 @@ test('combinations: rules, knees and levels decide what the caller uses', () => 
   }
   assert.ok(reactCues('fullcontact', true).every((c) => !c.answer.some((x) => /Knee|Low Kick|Check/.test(x))));
   assert.ok(reactCues('k1', false).every((c) => !c.answer.some((x) => /Kick|Teep|Knee|Check/.test(x))));
+});
+
+test('combinations for 2 m: the ranking, the clinch, the bag-only chain, the kicks of full contact', () => {
+  const ranks = new Set(COMBOS.flatMap((c) => (c.top ? [c.top.n] : [])));
+  for (let i = 1; i <= 14; i++) assert.ok(ranks.has(i), `place ${i}`);
+  assert.ok(COMBOS.every((c) => !c.top || (c.top.why !== '' && c.top.who !== '' && c.ref !== undefined)));
+  // every combination but the three known basics is learned, once, and the top of the ranking comes first
+  const known = new Set(['b-jab', 'b-double-jab', 'b-12']);
+  assert.deepEqual([...LEARN].sort(), COMBOS.map((c) => c.id).filter((id) => !known.has(id)).sort());
+  assert.equal(weekCombo(1, 'k1')?.id, 'kb-teep-jab');
+  // nothing jumps, and every token is drawn as a strike or as a known move
+  const moves = new Set(['Switch step', 'Step back', 'Pivot out', 'Fake teep', 'Clinch', 'Frame', 'Parry', 'Lean back', 'Read his step', 'Reset', 'Circle out', 'Cover', 'Feint']);
+  for (const c of COMBOS) for (const s of c.seq) {
+    assert.ok(!/jump|flying|superman|spinning/i.test(s), `${c.id}: ${s}`);
+    assert.ok(isPunch(s) || legStrike(s) || moves.has(s), `${c.id}: ${s}`);
+  }
+  // a hold only where one knee from it is legal; free knees under both K-1 rules
+  const clinch = comboById('kb-clinch-knee'), kneeUp = comboById('kb-lknee-low');
+  assert.ok(clinch && kneeUp);
+  assert.equal(allowed(clinch, 'k1'), false);
+  assert.equal(allowed(clinch, 'k1clinch'), true);
+  assert.equal(allowed(kneeUp, 'k1'), true);
+  assert.equal(allowed(kneeUp, 'lowkick'), false);
+  const held = (r: Rules) => reactCues(r, true).find((c) => c.id === 'clinch')?.answer ?? [];
+  assert.ok(!held('k1').includes('Stand tall') && held('k1').includes('Frame'));
+  assert.ok(held('k1clinch').includes('Rear Knee'));
+  assert.deepEqual(reactCues('lowkick', true).find((c) => c.id === 'duck')?.answer, ['Rear Uppercut', 'Pivot out']);
+  // the six-strike chain is bag work only
+  const o: CallOpts = { rules: 'k1', kicks: true, level: 3 };
+  assert.ok(poolFor('dutch', o, true).some((c) => c.id === 'kb-hoost-chain'));
+  assert.ok(!poolFor('dutch', o, false).some((c) => c.id === 'kb-hoost-chain'));
+  // full contact asks for six kicks a round: the kicking combinations get at least half of the draws
+  for (const level of [1, 2, 3] satisfies Level[]) for (const theme of ['top', 'long', 'basics', 'counter', 'defense', 'power'] satisfies ThemeId[]) {
+    const pool = poolFor(theme, { rules: 'fullcontact', kicks: true, level });
+    const kicking = pool.filter((c) => c.seq.some(isKick)).length;
+    if (kicking) assert.ok(kicking * 2 >= pool.length, `${theme} L${level}`);
+  }
 });
 
 test('the week of the log: done days, streak, rounds, the daily routine', () => {

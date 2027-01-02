@@ -86,7 +86,7 @@ export interface Session {
 export type ToolId = 'shadow' | 'bag' | 'react' | 'feet' | 'rope' | 'timer' | 'drill' | 'breath' | 'medit' | 'visual' | 'shower' | 'neck' | 'cooldown' | 'mobility' | 'count';
 export interface ToolSetup { tool: ToolId; rounds: number; work: number; rest: number; theme: ThemeId | 'mix'; combo?: string }
 
-export const MIX: ThemeId[] = ['long', 'dutch', 'kicks', 'counter', 'defense', 'knees', 'power'];
+export const MIX: ThemeId[] = ['top', 'long', 'dutch', 'kicks', 'counter', 'defense', 'knees', 'power'];
 const READY = 10;
 
 export function callOpts(s: State, day: DayKey): CallOpts {
