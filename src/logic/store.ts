@@ -18,7 +18,7 @@ const STANCES: readonly Stance[] = ['orthodox', 'southpaw'];
 const AUTO: readonly Auto[] = ['auto', 'on', 'off'];
 const PACES: readonly Pace[] = ['calm', 'normal', 'fast'];
 
-export const DEFAULT_SETTINGS: Settings = { voice: true, rate: 1, sounds: true, throughMute: false, jumps: 'auto', run: 'steps', restSec: 60, pace: 'normal', ppl: 'auto', noAxial: true, dbMax: 50, runGoal: null, hot: false };
+export const DEFAULT_SETTINGS: Settings = { voice: true, rate: 1, sounds: true, throughMute: false, jumps: 'auto', run: 'steps', restSec: 60, pace: 'normal', ppl: 'auto', noAxial: true, dbMax: 50, runGoal: null, hot: false, z2Hr: null, hrMax: null };
 
 export function fresh(today: DayKey = todayKey()): State {
   return {
@@ -44,6 +44,7 @@ function settings(x: unknown): Settings {
     voice: bool(s['voice'], d.voice), rate: num(s['rate'], d.rate, 0.8, 1.3), sounds: bool(s['sounds'], d.sounds), throughMute: bool(s['throughMute'], d.throughMute),
     jumps: pick(s['jumps'], AUTO, d.jumps), run: pick(s['run'], ['steps', 'steady'], d.run), restSec: num(s['restSec'], d.restSec, 15, 180), pace: pick(s['pace'], PACES, d.pace),
     ppl: pick(s['ppl'], PPL, d.ppl), noAxial: bool(s['noAxial'], d.noAxial), dbMax: num(s['dbMax'], d.dbMax, 10, 100), runGoal: numOr(s['runGoal'], 120, 900), hot: bool(s['hot'], d.hot),
+    z2Hr: numOr(s['z2Hr'], 80, 220), hrMax: numOr(s['hrMax'], 100, 230),
   };
 }
 const numbers = (x: unknown): number[] => (Array.isArray(x) ? x.filter((v): v is number => typeof v === 'number' && Number.isFinite(v)).map((v) => Math.max(0, Math.min(9999, v))) : []);
@@ -92,7 +93,7 @@ function entry(x: unknown): Entry | null {
     id: x['id'], day: x['day'], at: num(x['at'], 0, 0), block: x['block'], kind, title: str(x['title'], '', 120), min: num(x['min'], 0, 0, 600),
     rounds: n('rounds', 0, 99), rpe: n('rpe', 1, 10), knee: n('knee', 0, 10), ex, lifts, program: n('program', 1, 99), bookDay: n('bookDay', 0, 20),
     prep, prepMode: typeof x['prepMode'] === 'string' ? x['prepMode'].slice(0, 8) : undefined, trial: n('trial', 60, 3600), pace: n('pace', 60, 3600),
-    score: n('score', 0, 999), steps: n('steps', 0, 200000), stage: n('stage', 0, 20), laps,
+    score: n('score', 0, 999), steps: n('steps', 0, 200000), stage: n('stage', 0, 20), runSec: n('runSec', 0, 36000), laps,
     mode: typeof x['mode'] === 'string' ? x['mode'].slice(0, 12) : undefined, kicks: typeof x['kicks'] === 'boolean' ? x['kicks'] : undefined,
     note: typeof x['note'] === 'string' ? x['note'].slice(0, 600) : undefined,
   };

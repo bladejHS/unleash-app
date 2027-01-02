@@ -1,12 +1,12 @@
-/* The athletic program on the page: the exercises of a lifting day, what a running session holds, and every session
-   and every part of them as a tool of its own. */
+/* The athletic program of the pictures (2026-12-30 to 2027-01-03) on the page, for the days it was the plan: the
+   exercises of a lifting day and what a running session holds, each part of it playable on its own. */
 import { ATH_DAYS, ATH_PLANS, type AthDay } from '../data/athletic.ts';
-import { athDay, COND_NAMES, condPhases, partsOf, lastLap, minutesOf, PART_NAMES, partToolPhases, type CondId, type PartId } from '../logic/athletic.ts';
+import { athDay, COND_NAMES, partsOf, minutesOf, PART_NAMES, partToolPhases, type CondId, type PartId } from '../logic/athletic.ts';
 import { lastDone, ro, suggestNext } from '../logic/lifting.ts';
-import { athleticSession, callOpts } from '../logic/session.ts';
+import { callOpts } from '../logic/session.ts';
 import { blockOf } from '../logic/plan.ts';
 import { isDeload } from '../logic/prep.ts';
-import { clock, isKey, type DayKey } from '../logic/time.ts';
+import { isKey, type DayKey } from '../logic/time.ts';
 import { state, today } from './core.ts';
 import { esc } from './dom.ts';
 import { ICON } from './icons.ts';
@@ -46,32 +46,11 @@ const PART_TEXT: Record<PartId, string> = {
   z2run: '40 de minute ușor, cu verificarea respirației la fiecare 10 minute',
 };
 
-const startCond = (id: CondId, key: string): void => {
-  const phases = condPhases(id, state.log), day = today();
-  closeSheet();
-  play({ key, kind: 'cond', title: COND_NAMES[id], phases, opts: callOpts(state, day), pace: state.settings.pace, rpe: true, knee: true, min: minutesOf(phases) });
-};
 const startPart = (id: PartId): void => {
   const phases = partToolPhases(id, state.log), day = today();
   closeSheet();
   play({ key: `tool-${id}`, kind: 'cond', title: PART_NAMES[id], phases, opts: callOpts(state, day), pace: state.settings.pace, rpe: true, knee: true, min: minutesOf(phases) });
 };
-const startDay = (id: AthDay, key: string): void => { closeSheet(); play(athleticSession(state, today(), key, id)); };
-
-const tool = (k: string, v: string, icon: string, name: string, text: string): string =>
-  `<li><button class="tool" data-act="ath-tool" data-k="${k}" data-v="${v}"><span class="ic">${icon}</span><b>${esc(name)}</b><small>${esc(text)}</small></button></li>`;
-
-/** The tools of the program, on the plan page: the whole sessions, their parts one by one, the days of the gym. */
-export function athToolsHtml(): string {
-  const km = lastLap(state.log, 1000);
-  return `<p class="lead first">Fiecare sesiune din poze, întreagă sau pe bucăți, și cele patru zile de sală. Ce faci de aici se salvează pe ziua de azi.</p>
-    <h3 class="sub">Sesiunile întregi</h3>
-    <ul class="tools">${CONDS.map((c) => tool('cond', c, ICON.timer, COND_NAMES[c], COND_TEXT[c])).join('')}</ul>
-    <h3 class="sub">Pe bucăți</h3>
-    <ul class="tools">${PARTS.filter((p) => p !== 'row10k' && p !== 'z2run').map((p) => tool('part', p, ICON.timer, PART_NAMES[p], p === 'km4' && km ? `${PART_TEXT[p]} · ultima medie ${clock(km)}` : PART_TEXT[p])).join('')}</ul>
-    <h3 class="sub">Zilele de sală</h3>
-    <ul class="tools">${ATH_DAYS.map((d) => tool('day', d, ICON.plan, ATH_PLANS[d].title, `${ATH_PLANS[d].muscles} · ${ATH_PLANS[d].min} min`)).join('')}</ul>`;
-}
 
 function rowsHtml(id: AthDay, half: boolean): string {
   return athDay(id, half).rows.map((x) => {
@@ -109,11 +88,5 @@ const startButton = (d: DOMStringMap): string => {
 export const athActs: Record<string, (d: DOMStringMap) => void> = {
   'ath-day'(d) { const v = d['v']; if (isDay(v)) daySheet(v, startButton(d), isDeload(state, sheetDay(d))); },
   'ath-cond'(d) { const v = d['v'], day = sheetDay(d); if (isCond(v)) condSheet(v, startButton(d), isDeload(state, day), blockOf(state, day, d['id'] ?? '')?.second === true); },
-  'ath-tool'(d) {
-    const k = d['k'], v = d['v'];
-    if (k === 'cond' && isCond(v)) startCond(v, `tool-${v}`);
-    else if (k === 'part' && isPart(v)) startPart(v);
-    else if (k === 'day' && isDay(v)) daySheet(v, `<button class="wide" data-act="ath-go" data-v="${v}">${ICON.play}<span>Pornesc</span></button>`);
-  },
-  'ath-go'(d) { const v = d['v']; if (isDay(v)) startDay(v, `tool-${v}`); },
+  'ath-tool'(d) { const k = d['k'], v = d['v']; if (k === 'part' && isPart(v)) startPart(v); },
 };

@@ -49,6 +49,10 @@ export interface Settings {
   runGoal: number | null;
   /** Heat, or a lot of sweat: more isotonic drink during training. */
   hot: boolean;
+  /** The ceiling of zone 2, beats per minute, from the talk test; null until it was done. */
+  z2Hr: number | null;
+  /** The highest heart rate reached (a kilometre, the last interval), for the targets in percent. */
+  hrMax: number | null;
 }
 
 export type EntryKind = 'rounds' | 'workout' | 'lift' | 'prep' | 'pace' | 'routine' | 'intervals' | 'run' | 'breath' | 'meditation' | 'shower' | 'walk' | 'cond';
@@ -97,6 +101,8 @@ export interface Entry {
   steps?: number;
   /** The run/walk step it was run at. */
   stage?: number;
+  /** Seconds of running in a run/walk, for the ceiling of the next ones. */
+  runSec?: number;
   /** The timed pieces of a running session. */
   laps?: LapLog[];
   /** Rounds: shadow, bag, footwork, rope, reaction or a free timer. */

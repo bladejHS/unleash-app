@@ -4,7 +4,7 @@
 import type { PlanDay } from './plan.ts';
 
 /** What counts as training here: the walk, the shower, meditation, breathing and stretching do not call for a drink. */
-const TRAINING = new Set(['rounds', 'workout', 'lift', 'prep', 'pace', 'intervals', 'run', 'cond', 'ath']);
+const TRAINING = new Set(['rounds', 'workout', 'lift', 'prep', 'pace', 'intervals', 'run', 'cond', 'ath', 'gym', 'cardio']);
 
 export interface Session { name: string; min: number }
 /** The day's two sessions, as the plan cuts them: the first, and the second a few hours later. */

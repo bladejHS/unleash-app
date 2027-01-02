@@ -1,24 +1,24 @@
-/* The week of the book (page 15), Monday to Sunday, with its blocks and the tips next to them (page 16), in
-   kickboxing instead of boxing. Tuesday, Friday and Sunday lift with weights, from the athletic program of the pictures
-   the athlete sent (2026-12-30: Upper 1, Upper 2, Lower 1 and 2 in turn), and Monday, Wednesday and Saturday get its
-   three running sessions as a second session. On 2027-01-02 the athlete moved the days into two sessions: Tuesday and
-   Friday run in zone 2 as the second one, Thursday rows 10,000 m alone in the first and fights in the second, and
-   Sunday lost its jog (the kilometre of the blocks stays). A rule of the athlete changes the book where it would hurt:
-   no landings from 120 kg up or while a knee hurts. All of it is decided here, from the data, and each change says
-   why. */
+/* The plan of a day. From Monday 2027-01-04 it is the training system of the research (system.ts): three hard days and
+   four that build the engine, two sessions a day, blocks of five weeks whose emphasis turns. Before that day it stays
+   the week the athlete trained until then, kept here so the days already lived keep their blocks: the week of the book
+   (page 15) in kickboxing, with the athletic program of the pictures (2026-12-30) and, from 2027-01-02, two sessions a
+   day. A rule of the athlete changes everything where it would hurt: no landings from 120 kg up or while a knee hurts. */
 import { ATH_PLANS, ATH_PROGRAM, type AthDay } from '../data/athletic.ts';
+import type { GymDay } from '../data/system.ts';
 import { athHalfMin, condDose, condPhases, COND_NAMES, lowerDay, minutesOf, type CondId } from './athletic.ts';
+import type { CardioSpec } from './cardio.ts';
 import type { Focus } from './combos.ts';
 import type { WorkoutId } from './exercises.ts';
-import { halfOf, isDeload, kmhText, legsDose, mondayPrep, pieceSec, sundayRun, WALK_KMH, type Sunday } from './prep.ts';
+import { jumpsGate, kneeSore } from './knee.ts';
+import { halfOf, isDeload, kmhText, legsDose, mondayPrep, pieceSec, SYSTEM_START, sundayRun, WALK_KMH, type Sunday } from './prep.ts';
 import type { RoutineId } from './routines.ts';
-import { addDays, daysBetween, weekday, type DayKey } from './time.ts';
-import type { Entry, Split, State } from './types.ts';
+import { RUN_STEPS } from './runwalk.ts';
+import { systemPlan } from './system.ts';
+import { daysBetween, weekday, type DayKey } from './time.ts';
+import type { Entry, Pace, Split, State } from './types.ts';
 
-/** Landings come back under this weight (the athlete's own rule). */
-export const LAND_MAX_KG = 120;
-/** A knee note this high, in the last 7 days, holds the landings and the kicks. */
-export const KNEE_SORE = 5;
+export { jumpsGate, KNEE_SORE, kneeNote, kneeSore, LAND_MAX_KG } from './knee.ts';
+export { nextRunStage, RUN_SEC, RUN_STEPS, runDose, runSegments, runSplit, runStageOf } from './runwalk.ts';
 
 export type Mode = 'shadow' | 'bag' | 'feet' | 'rope' | 'react' | 'free';
 
@@ -37,7 +37,9 @@ interface BlockBase {
   second?: true;
 }
 export type Block = BlockBase & (
-  | { kind: 'rounds'; rounds: number; work: number; rest: number; focus: Focus | null; mode: Mode }
+  /** `pace`: the caller's speed whatever the settings say (technique calm, fight pace fast); `bursts`: 15-second
+   *  all-out bursts in every round. */
+  | { kind: 'rounds'; rounds: number; work: number; rest: number; focus: Focus | null; mode: Mode; pace?: Pace; bursts?: number }
   | { kind: 'workout'; workout: WorkoutId }
   | { kind: 'lift'; split: Split; variant: 0 | 1; program: number }
   | { kind: 'prep'; mode: 'test' | 'chain' | 'doses' }
@@ -51,6 +53,9 @@ export type Block = BlockBase & (
   | { kind: 'run'; sec: number }
   | { kind: 'cond'; cond: CondId }
   | { kind: 'ath'; day: AthDay }
+  /** A lifting day of the system; `lead`: the bike sprints that open it. */
+  | { kind: 'gym'; day: GymDay; lead: number }
+  | { kind: 'cardio'; spec: CardioSpec }
 );
 
 export interface PlanDay {
@@ -60,67 +65,6 @@ export interface PlanDay {
   tips: string[];
   blocks: Block[];
 }
-
-// ---- the knee
-/** The newest knee note of the last 7 days. */
-export function kneeNote(log: Entry[], day: DayKey): Entry | undefined {
-  const from = addDays(day, -6);
-  let best: Entry | undefined;
-  for (const e of log) if (e.knee !== undefined && e.day >= from && e.day <= day && (!best || e.at > best.at)) best = e;
-  return best;
-}
-export const kneeSore = (log: Entry[], day: DayKey): boolean => (kneeNote(log, day)?.knee ?? 0) >= KNEE_SORE;
-
-/** Whether today has landings, and why. */
-export function jumpsGate(s: State, day: DayKey): { ok: boolean; why: string } {
-  if (s.settings.jumps === 'on') return { ok: true, why: 'Ai ales în Setări să ai săriturile din carte.' };
-  if (s.settings.jumps === 'off') return { ok: false, why: 'Ai ales în Setări să nu ai sărituri.' };
-  const kg = s.profile.weightKg;
-  if (kg === null) return { ok: false, why: 'Nu știu încă cât cântărești, iar fără greutate nu risc aterizările. Scrie-o în Setări.' };
-  if (kg >= LAND_MAX_KG) return { ok: false, why: `La ${fmtKg(kg)} kg aterizările încarcă genunchii. Săriturile din carte revin sub ${LAND_MAX_KG} kg.` };
-  if (kneeSore(s.log, day)) return { ok: false, why: 'Genunchiul a durut în ultimele 7 zile: aterizările așteaptă o notă mai bună.' };
-  return { ok: true, why: `Ești sub ${LAND_MAX_KG} kg și genunchiul e liniștit: săriturile din carte.` };
-}
-const fmtKg = (kg: number) => kg.toLocaleString('ro-RO', { maximumFractionDigits: 1 });
-
-// ---- Sunday's jog
-/** Run/walk steps over the same 20 minutes, the last one running all of it. */
-export const RUN_STEPS: Array<{ run: number; walk: number }> = [
-  { run: 60, walk: 120 }, { run: 90, walk: 90 }, { run: 120, walk: 60 }, { run: 180, walk: 60 },
-  { run: 300, walk: 60 }, { run: 480, walk: 60 }, { run: 1200, walk: 0 },
-];
-export const RUN_SEC = 1200;
-export const runStageOf = (s: State): number => (s.settings.run === 'steady' ? RUN_STEPS.length - 1 : Math.min(RUN_STEPS.length - 1, Math.max(0, s.runStage)));
-/** The 20 minutes (or another length) cut into running and walking. */
-export function runSegments(stage: number, total = RUN_SEC): Array<{ kind: 'run' | 'walk'; sec: number }> {
-  const step = RUN_STEPS[Math.min(RUN_STEPS.length - 1, Math.max(0, stage))] ?? { run: total, walk: 0 };
-  const out: Array<{ kind: 'run' | 'walk'; sec: number }> = [];
-  let left = total;
-  while (left > 0) {
-    const run = Math.min(step.run, left);
-    out.push({ kind: 'run', sec: run });
-    left -= run;
-    if (left <= 0 || !step.walk) continue;
-    const walk = Math.min(step.walk, left);
-    out.push({ kind: 'walk', sec: walk });
-    left -= walk;
-  }
-  return out;
-}
-/** After a jog: one step up when it was comfortable and the knee quiet, one down when either complained. */
-export function nextRunStage(stage: number, rpe: number, knee: number): number {
-  if (knee >= KNEE_SORE || rpe >= 9) return Math.max(0, stage - 1);
-  if (rpe <= 7 && knee <= 2) return Math.min(RUN_STEPS.length - 1, stage + 1);
-  return stage;
-}
-/** How a step cuts the minutes: "2 min alergare, 1 min mers". */
-export function runSplit(stage: number): string {
-  const step = RUN_STEPS[stage];
-  if (!step || !step.walk) return 'alergare continuă';
-  return `${spokenShort(step.run)} alergare, ${spokenShort(step.walk)} mers`;
-}
-export const runDose = (stage: number): string => (RUN_STEPS[stage]?.walk ? `20 min: ${runSplit(stage)}` : '20 min alergare ușoară');
-const spokenShort = (sec: number) => (sec % 60 ? `${sec} s` : `${sec / 60} min`);
 
 // ---- the lifting days
 export const SPLITS: Split[] = ['push', 'pull', 'legs'];
@@ -139,7 +83,7 @@ export function liftVariant(log: Entry[], day: DayKey, split: Split): 0 | 1 {
   const at = SPLITS.indexOf(split);
   let last: Entry | undefined;
   for (const e of log) {
-    if (e.kind !== 'lift' || e.program === ATH_PROGRAM || e.bookDay === undefined || e.bookDay % 3 !== at || e.day > day) continue;
+    if (e.kind !== 'lift' || (e.program ?? 0) >= ATH_PROGRAM || e.bookDay === undefined || e.bookDay % 3 !== at || e.day > day) continue;
     if (!last || e.day > last.day || (e.day === last.day && e.at > last.at)) last = e;
   }
   if (!last || last.bookDay === undefined) return 0;
@@ -186,8 +130,9 @@ const roundsMin = (rounds: number, work: number, rest: number) => Math.round((ro
 
 export const DAY_TITLES = ['Combat & Speed', 'Upper Body 1', 'Off Day & Anaerobic', 'Combat Training II', 'Upper Body 2', 'Mobility & Aerobic', 'Lower Body'];
 
-/** The day of the plan; in the fifth week of a block, the deload: half the volume, the same weights. */
+/** The day of the plan: the system from its first Monday; before it the old week, whose fifth week was the deload. */
 export function planFor(s: State, day: DayKey): PlanDay {
+  if (day >= SYSTEM_START) return systemPlan(s, day);
   const half = isDeload(s, day), plan = weekPlan(s, day, half);
   return half ? { ...plan, tips: ['Săptămâna de deload: jumătate din volum, aceleași kilograme', ...plan.tips] } : plan;
 }

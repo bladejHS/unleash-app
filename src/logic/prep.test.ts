@@ -7,7 +7,7 @@ import { fresh } from './store.ts';
 import { addDays } from './time.ts';
 import type { Entry, State, TestId } from './types.ts';
 
-const MON = '2027-01-04';
+const MON = '2026-06-01';
 const base = (): State => { const s = fresh(MON); s.born = MON; s.profile.weightKg = 100; return s; };
 let n = 0;
 const tested = (s: State, day: string, test: TestId, value: number) => { s.tests.push({ id: `t${n++}`, day, at: n, test, value }); };

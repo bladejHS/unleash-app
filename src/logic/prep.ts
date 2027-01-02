@@ -18,11 +18,15 @@ export const BLOCK_WEEKS = 5;
 /** The tests close the weeks that progress; the deload follows them. */
 export const TEST_WEEK = 4;
 export const DELOAD_WEEK = 5;
+/** The training system of the research (2027-01-02) replaces the week from this Monday on; its blocks count from here
+ *  for whoever started before it. */
+export const SYSTEM_START: DayKey = '2027-01-04';
 export interface BlockAt { n: number; week: number; from: DayKey; to: DayKey }
 
-/** The block of a day, from the Monday of the athlete's first week. */
+/** The block of a day, from the Monday of the athlete's first week, or from the start of the system. */
 export function blockAt(s: State, day: DayKey): BlockAt {
-  const start = monday(s.born ?? s.learnStart), weeks = Math.max(0, Math.floor(daysBetween(start, monday(day)) / 7));
+  const own = monday(s.born ?? s.learnStart), start = day >= SYSTEM_START && own < SYSTEM_START ? SYSTEM_START : own;
+  const weeks = Math.max(0, Math.floor(daysBetween(start, monday(day)) / 7));
   const n = Math.floor(weeks / BLOCK_WEEKS) + 1, from = addDays(start, (n - 1) * BLOCK_WEEKS * 7);
   return { n, week: (weeks % BLOCK_WEEKS) + 1, from, to: addDays(from, BLOCK_WEEKS * 7 - 1) };
 }

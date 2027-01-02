@@ -35,8 +35,8 @@ export function feedSession(b: Block): FeedSession | null {
   switch (b.kind) {
     case 'rounds': return { id: b.id, name: b.title, kind: 'rounds', min: b.min, focus: roundsFocus(b.mode, b.focus) };
     case 'intervals': return { id: b.id, name: b.title, kind: 'rounds', min: b.min, focus: 'legs' };
-    case 'lift': case 'workout': case 'ath': return { id: b.id, name: b.title, kind: 'workout', min: b.min };
-    case 'cond': return { id: b.id, name: b.title, kind: 'run', min: b.min };
+    case 'lift': case 'workout': case 'ath': case 'gym': return { id: b.id, name: b.title, kind: 'workout', min: b.min };
+    case 'cond': case 'cardio': return { id: b.id, name: b.title, kind: 'run', min: b.min };
     case 'prep': return { id: b.id, name: b.title, kind: b.mode === 'doses' ? 'routine' : 'amrap', min: b.min };
     case 'pace': return { id: b.id, name: b.title, kind: 'run', min: b.min };
     case 'routine': return { id: b.id, name: b.title, kind: 'routine', min: b.min };

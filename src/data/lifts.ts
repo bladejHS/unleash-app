@@ -3,6 +3,7 @@
    wrong for a body (a bar on the back, a deep knee bend, the whole body lifted). `targets` is how much one hard set
    counts for each muscle. */
 import { ATHLETIC_LIFTS } from './athletic.ts';
+import { SYSTEM_LIFTS } from './system.ts';
 
 export type Muscle =
   | 'chest' | 'back' | 'sideDelts' | 'rearDelts' | 'quads' | 'hamstrings' | 'glutes' | 'calves'
@@ -42,6 +43,8 @@ export interface Lift {
   body?: number;
   /** The machine's plates help instead of resisting: fewer kg is harder. */
   assisted?: boolean;
+  /** Counted in metres walked, not in reps: the carries. */
+  dist?: boolean;
   /** The techniques that suit it, the best one first: those printed next to it in the programs of chapter 15, then what
    *  chapter 12 allows: isolation and machines past failure, no free weight that could pin or fall on the lifter. */
   techniques: Technique[];
@@ -244,7 +247,7 @@ export const LIFTS: Lift[] = [
     cues: ['Culcat pe o parte, greutatea pe coapsa de sus.', 'Piciorul de sus urcă fără să se rotească.', 'Repetări multe, control.'] }),
 ];
 
-const byId = new Map([...LIFTS, ...ATHLETIC_LIFTS].map((e) => [e.id, e]));
+const byId = new Map([...LIFTS, ...ATHLETIC_LIFTS, ...SYSTEM_LIFTS].map((e) => [e.id, e]));
 
 export function liftById(id: string): Lift | undefined {
   return byId.get(id);
@@ -266,7 +269,7 @@ export const MUSCLE_NAMES: Record<Muscle, string> = {
 export const MUSCLES: Muscle[] = ['chest', 'back', 'sideDelts', 'rearDelts', 'quads', 'hamstrings', 'glutes', 'calves', 'biceps', 'triceps', 'abs', 'traps'];
 
 /** The empty Olympic bar: a lift done with it cannot weigh less. The EZ and the trap bar come in other weights. */
-const OTHER_BARS = ['ez_curl', 'skull_crusher', 'trapbar_shrug', 'trapbar_dl'];
+const OTHER_BARS = ['ez_curl', 'skull_crusher', 'trapbar_shrug', 'trapbar_dl', 'trap_bar'];
 export const barOf = (e: Lift): number => (e.equipment.includes('barbell') && !OTHER_BARS.includes(e.id) ? 20 : 0);
 
 /** A record with one value per muscle. */

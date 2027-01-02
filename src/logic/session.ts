@@ -2,14 +2,19 @@
    player only walks through them. */
 import { athDay, athHalfMin, athWarm, condPhases } from './athletic.ts';
 import { ATH_PLANS, type AthDay } from '../data/athletic.ts';
+import { GYM_PLANS, LOWER_WARM, UPPER_WARM, type GymDay } from '../data/system.ts';
+import { cardioPhases, sprintPhases, type CardioSpec } from './cardio.ts';
 import { comboById, levelFor, reactCues, roundThemes, THEMES, themeFor, weekCombo, type CallOpts, type ThemeId } from './combos.ts';
 import { workoutById, type WorkoutId } from './exercises.ts';
+import { kneeLight } from './knee.ts';
 import { jumpsGate, kneeSore, runSegments, runStageOf, WARM_SEC, weekIndex, type Block, type Mode } from './plan.ts';
 import type { LiftDay, LiftPlan } from './ppl.ts';
 import { doses, isDeload, kmh, kmhText, lastTest, mondayPrep, pieceSec, REP_TESTS, speedText, TEST_NAMES, TEST_SEC, WALK_KMH, type PrepMove } from './prep.ts';
 import { lastLog, levelOf, targets } from './progress.ts';
 import { routineById, type RoutineId } from './routines.ts';
+import { RUN_EDGE, runCap, runSplit, runWalk, type RunWalk } from './runwalk.ts';
 import { fightRounds } from './stats.ts';
+import { gymDay } from './system.ts';
 import { spoken, type DayKey } from './time.ts';
 import type { EntryKind, Split, State, TestId } from './types.ts';
 
@@ -79,6 +84,9 @@ export interface Session {
   lift?: LiftDay;
   split?: Split;
   stage?: number;
+  /** A run/walk: the seconds of running it holds, and whether the ceiling cut its step short. */
+  runSec?: number;
+  capped?: boolean;
   /** Minutes it should take. */
   min: number;
 }
@@ -104,8 +112,12 @@ const MODE_TEXT: Record<Mode, { sub: string; cue: string }> = {
   free: { sub: 'Runda', cue: 'Doar timpul: clopoțel la început și la sfârșit, toaca la 10 secunde.' },
 };
 
-/** Rounds with a bell, a clapper and, for shadow and bag, the caller. */
-function roundPhases(n: number, work: number, rest: number, mode: Mode, themes: ThemeId[]): Phase[] {
+/** Where the bursts of a fight-pace round start: spread through it, none in the first or the last seconds. */
+const burstSplits = (work: number, bursts: number): Array<{ at: number; say: string }> =>
+  Array.from({ length: bursts }, (_, k) => Math.round((work * (k + 1)) / (bursts + 1)) - 7).flatMap((at) => [{ at, say: 'Rafală! 15 secunde' }, { at: at + 15, say: 'Revii' }]);
+
+/** Rounds with a bell, a clapper and, for shadow and bag, the caller; `bursts`: 15 seconds all out, a few times a round. */
+function roundPhases(n: number, work: number, rest: number, mode: Mode, themes: ThemeId[], bursts = 0): Phase[] {
   const calls: Calls | undefined = mode === 'shadow' || mode === 'bag' ? 'combo' : mode === 'react' ? 'react' : mode === 'feet' ? 'feet' : mode === 'rope' ? 'rope' : undefined;
   const text = (i: number) => {
     const theme = themes[i];
@@ -115,7 +127,7 @@ function roundPhases(n: number, work: number, rest: number, mode: Mode, themes: 
   const out: Phase[] = [ready(text(0).sub, mode === 'shadow' || mode === 'bag' ? `${MODE_TEXT[mode].sub}, ${n} × ${spoken(work)}.` : MODE_TEXT[mode].cue)];
   for (let i = 0; i < n; i++) {
     const t = text(i), theme = themes[i];
-    out.push({ tag: 'work', sec: work, title: `Runda ${i + 1}/${n}`, sub: t.sub, ...(t.cue ? { cue: t.cue } : {}), ...(calls ? { calls } : {}), ...(theme ? { theme } : {}), clap: work >= 60, bell: true, ...(i === n - 1 ? { last: true } : {}) });
+    out.push({ tag: 'work', sec: work, title: `Runda ${i + 1}/${n}`, sub: t.sub, ...(t.cue ? { cue: t.cue } : {}), ...(calls ? { calls } : {}), ...(theme ? { theme } : {}), clap: work >= 60, bell: true, ...(bursts > 0 ? { splits: burstSplits(work, bursts) } : {}), ...(i === n - 1 ? { last: true } : {}) });
     if (i < n - 1) { const next = text(i + 1); out.push({ tag: 'rest', sec: rest, title: 'Pauză', sub: `Urmează: ${next.sub}`, ...(next.cue ? { cue: next.cue } : {}) }); }
   }
   return out;
@@ -180,6 +192,34 @@ export function athleticSession(s: State, day: DayKey, key: string, id: AthDay, 
   return { key, kind: 'lift', title: p.title, opts: callOpts(s, day), pace: s.settings.pace, min: half ? athHalfMin(p.min) : p.min, phases: [ready(p.warm[0]?.name ?? '', 'Încălzirea, apoi exercițiile în perechi: 1a, apoi 1b, și tot așa.', 5), ...athWarm(id), ...liftPhases(d)], lift: d, rpe: true, knee: id === 'lower1' || id === 'lower2' };
 }
 
+/** Four wall sits before the legs on a red knee, three on a yellow one: the isometric calms the tendon before the load. */
+function wallSits(n: number): Phase[] {
+  const out: Phase[] = [];
+  for (let k = 0; k < n; k++) {
+    out.push({ tag: 'move', sec: 40, title: 'Wall Sit', sub: `${k + 1} din ${n} · înainte de picioare`, cue: 'Spatele pe perete, genunchii la 60–90°, cât durerea rămâne sub 3 din 10. Calmează genunchiul înainte de greutăți.', say: 'Wall sit', lang: 'en' });
+    if (k < n - 1) out.push({ tag: 'rest', sec: 30, title: 'Pauză', sub: `Urmează: Wall Sit ${k + 2} din ${n}` });
+  }
+  return out;
+}
+
+/** A lifting day of the system: the warm-up, the wall sits the knee asks for, the bike sprints, then the pairs. */
+export function gymSession(s: State, day: DayKey, key: string, id: GymDay, lead: number, min: number): Session {
+  const p = GYM_PLANS[id], d = gymDay(s, day, id), light = kneeLight(s.log, day);
+  const warm = (p.lower ? LOWER_WARM : UPPER_WARM).map((w, i, all): Phase => ({ tag: 'move', sec: w.sec, title: w.name, sub: `Încălzirea · ${i + 1} din ${all.length}`, cue: w.cue, say: w.name, lang: 'en' }));
+  const knee = p.lower && light !== 'green' ? wallSits(light === 'red' ? 4 : 3) : [];
+  const phases = [ready(warm[0]?.title ?? '', 'Încălzirea, apoi exercițiile în perechi: 1a, apoi 1b, și tot așa.', 5), ...warm, ...knee, ...(lead > 0 ? sprintPhases(lead) : []), ...liftPhases(d)];
+  return { key, kind: 'lift', title: p.title, opts: callOpts(s, day), pace: s.settings.pace, min, phases, lift: d, rpe: true, knee: p.lower };
+}
+
+/** A conditioning session of the system; the shadow of the circuit is called calmly, a theme each time. */
+export function cardioSession(s: State, day: DayKey, key: string, title: string, spec: CardioSpec, min: number): Session {
+  const o = callOpts(s, day), phases = cardioPhases(spec, { z2: s.settings.z2Hr, max: s.settings.hrMax });
+  const themes = roundThemes('slow', phases.filter((p) => p.calls === 'combo').length, o);
+  let k = 0;
+  const called = phases.map((p): Phase => (p.calls === 'combo' ? { ...p, theme: themes[k++] ?? 'basics' } : p));
+  return { key, kind: 'cond', title, opts: o, pace: 'calm', min, phases: called, rpe: true, knee: true };
+}
+
 // ---- reps at the four tests
 const scorePhase = (m: PrepMove, sub: string, max = false): Phase => ({ tag: 'score', sec: 0, title: m.name, sub, cue: m.how, score: { test: m.test, target: m.reps, max } });
 const PACING = 'Împarte cele 2 minute în patru sferturi egale și pornește calm: cele mai multe repetări se pierd în primele 30 de secunde. Un semnal la fiecare sfert.';
@@ -191,7 +231,7 @@ function testPhases(s: State, day: DayKey): Phase[] {
     if (t === 'pullups') {
       out.push({ tag: 'score', sec: 0, title: name, sub: 'Câte poți, fără să lași bara', cue: 'Din atârnat cu brațele întinse, bărbia peste bară. La nevoie rămâi atârnat două respirații, dar nu lași bara.', score: { test: t, target: best, max: true } });
     } else {
-      out.push(ready(name, PACING));
+      out.push(ready(name, t === 'squats' ? `${PACING} La genuflexiuni te oprești la prima durere de genunchi de 5 din 10.` : PACING));
       out.push({ tag: 'work', sec: TEST_SEC, title: name, sub: 'Testul: 2 minute', cue: PACING, quarters: true, bell: true, clap: true });
       out.push({ tag: 'score', sec: 0, title: name, sub: 'Câte ai făcut în 2 minute?', score: { test: t, target: best, max: true } });
     }
@@ -237,6 +277,12 @@ function pacePhases(b: Extract<Block, { kind: 'pace' }>): Phase[] {
       const speed = x.kind === 'run' ? (b.easy ? kmhText(b.easy) : '') : kmhText(WALK_KMH);
       out.push({ tag: x.kind, sec: x.sec, title: x.kind === 'run' ? 'Alergare ușoară' : 'Mers', sub: `Încălzirea · ${spoken(x.sec)}${speed ? ` · ${speed}` : ''}`, say: x.kind === 'run' ? 'Alergare' : 'Mers', lang: 'ro' });
     }
+    if (b.test) {
+      for (let k = 0; k < 2; k++) {
+        out.push({ tag: 'work', sec: 20, title: 'Accelerare', sub: `${k + 1} din 2 · 20 s`, cue: 'Urci treptat până aproape de viteza testului, apoi revii la mers.', bell: true });
+        out.push({ tag: 'walk', sec: 40, title: 'Mers', sub: k === 0 ? 'Urmează a doua accelerare' : 'Urmează startul', say: 'Mers', lang: 'ro' });
+      }
+    }
     const go = !b.test && b.per1k ? { cue: `Mers la ${kmhText(WALK_KMH)}. În ultimele 5 secunde urci viteza la ${speedText(b.per1k)}, ca banda să fie la viteză când pornește bucata.`, pre: `Crește viteza la ${String(kmh(b.per1k)).replace('.', ',')}` } : {};
     out.push({ tag: 'walk', sec: 60, title: 'La start', sub: b.test ? 'Urmează 1000 m contra timp' : `Urmează ${b.legs.length} bucăți${b.per1k ? ` la ${speedText(b.per1k)}` : ''}`, say: 'La start', lang: 'ro', ...go });
   }
@@ -257,7 +303,9 @@ function pacePhases(b: Extract<Block, { kind: 'pace' }>): Phase[] {
       out.push({ tag: 'walk', sec: b.rest, title: 'Mers', sub: `Urmează: ${b.bike ? `bucata ${i + 2}` : `${next} m${speed ? ` la ${speed}` : ''}`}`, say: 'Mers', lang: 'ro', ...belt });
     });
   }
-  out.push({ tag: 'walk', sec: 180, title: 'Mers', sub: 'Revii', say: 'Gata. Mers ușor', lang: 'ro' });
+  out.push(b.test
+    ? { tag: 'walk', sec: 180, title: 'Mers', sub: 'Revii · pulsul după 1 și 2 minute', cue: 'Notează pulsul maxim și pulsul la 1 și la 2 minute după final: cât de repede scade arată cât de repede te refaci. Scrie-le în notă.', say: 'Gata. Mers ușor. Notează pulsul', lang: 'ro', splits: [{ at: 60, say: 'Un minut. Notează pulsul.' }, { at: 120, say: 'Două minute. Notează pulsul.' }] }
+    : { tag: 'walk', sec: 180, title: 'Mers', sub: 'Revii', say: 'Gata. Mers ușor', lang: 'ro' });
   return out;
 }
 
@@ -266,12 +314,20 @@ function routinePhases(id: RoutineId): Phase[] {
   return [ready(r.moves[0]?.name ?? '', r.intro, 5), ...r.moves.map((m, i): Phase => ({ tag: 'move', sec: m.sec, title: m.name, sub: `${i + 1} din ${r.moves.length}${m.sides ? ' · pe fiecare parte' : ''}`, cue: m.cue, say: m.name, lang: 'en', ...(m.sides ? { sides: true } : {}) }))];
 }
 
+/** A routine of the system on its own, as a tool. */
+export function routineSession(s: State, day: DayKey, key: string, id: RoutineId): Session {
+  const phases = routinePhases(id);
+  return { key, kind: 'routine', title: routineById(id).name, opts: callOpts(s, day), pace: s.settings.pace, phases, rpe: false, knee: false, min: total(phases) };
+}
+
 const MEDIT_CUE = 'Stai drept, ochii închiși. Respiri pe nas, lent. Când apare un gând, îl observi și revii la respirație.';
-function breathPhases(): Phase[] {
+/** Sets of four breaths (76 s) with 30 s of normal breathing between them, as many as fit in the minutes. */
+function breathPhases(sec = 600): Phase[] {
+  const n = Math.max(1, Math.round((sec + 30) / 106));
   const out: Phase[] = [ready('Respirația 4-7-8', 'Inspiri pe nas 4 secunde, ții 7, expiri pe gură 8. Patru cicluri, apoi respiri normal.', 5)];
-  for (let i = 0; i < 6; i++) {
-    out.push({ tag: 'breath', sec: 76, title: '4-7-8', sub: `Setul ${i + 1} din 6` });
-    if (i < 5) out.push({ tag: 'rest', sec: 30, title: 'Respiră normal', sub: `Urmează setul ${i + 2}` });
+  for (let i = 0; i < n; i++) {
+    out.push({ tag: 'breath', sec: 76, title: '4-7-8', sub: `Setul ${i + 1} din ${n}` });
+    if (i < n - 1) out.push({ tag: 'rest', sec: 30, title: 'Respiră normal', sub: `Urmează setul ${i + 2}` });
   }
   return out;
 }
@@ -283,13 +339,20 @@ function showerPhases(cycles: number): Phase[] {
   }
   return out;
 }
-function runPhases(stage: number): Phase[] {
-  const segs = runSegments(stage);
-  return [ready('Începi încet', 'Pas ușor, respirație calmă. Viteza crește încet și constant.'), ...segs.map((x, i): Phase => ({
-    tag: x.kind, sec: x.sec, title: x.kind === 'run' ? 'Alergare' : 'Mers', sub: `${spoken(x.sec)} · ${i + 1} din ${segs.length}`,
-    cue: x.kind === 'run' ? 'Ritm în care poți vorbi. Pași scurți, aterizezi sub corp, nu în fața lui.' : 'Mers vioi, umerii relaxați, respirația revine.',
-    say: x.kind === 'run' ? 'Alergare' : 'Mers', lang: 'ro',
-  }))];
+/** The run/walk: five minutes of walking, the step's intervals up to the ceiling, five minutes of walking. */
+function runWalkPhases(rw: RunWalk, stage: number, z2: number | null): Phase[] {
+  const easy = z2 ? `pulsul sub ${z2}` : 'poți vorbi în propoziții întregi';
+  const plan = `${runSplit(stage)}${rw.capped ? `, până la ${Math.round(rw.ran / 60)} minute de alergare; restul, mers` : ''}`;
+  return [
+    ready('Mers, apoi alergare cu mers', `Cinci minute de mers vioi, apoi ${plan}. Ritm ușor: ${easy}.`),
+    { tag: 'walk', sec: RUN_EDGE, title: 'Mers vioi', sub: 'Încălzirea · 5 min', cue: 'Mers vioi: pulsul urcă încet, gleznele și genunchii se încălzesc.', say: 'Mers', lang: 'ro' },
+    ...rw.segs.map((x, i): Phase => ({
+      tag: x.kind, sec: x.sec, title: x.kind === 'run' ? 'Alergare' : 'Mers', sub: `${spoken(x.sec)} · ${i + 1} din ${rw.segs.length}`,
+      cue: x.kind === 'run' ? `Ritm ușor: ${easy}. Pași scurți, aterizezi sub corp, nu în fața lui.` : 'Mers vioi, umerii relaxați, respirația revine.',
+      say: x.kind === 'run' ? 'Alergare' : 'Mers', lang: 'ro',
+    })),
+    { tag: 'walk', sec: RUN_EDGE, title: 'Mers', sub: 'Răcirea · 5 min', cue: 'Mers ușor, respirația revine.', say: 'Gata. Mers ușor', lang: 'ro' },
+  ];
 }
 
 /** A block of the plan, on the timer. */
@@ -298,13 +361,14 @@ export function sessionFor(s: State, day: DayKey, b: Block): Session {
   switch (b.kind) {
     case 'rounds': {
       const themes = b.focus ? roundThemes(b.focus, b.rounds, o) : [];
-      return { ...base, kind: 'rounds', mode: b.mode, phases: roundPhases(b.rounds, b.work, b.rest, b.mode, themes), rpe: true, knee: true, pace: b.focus === 'slow' ? 'calm' : s.settings.pace };
+      return { ...base, kind: 'rounds', mode: b.mode, phases: roundPhases(b.rounds, b.work, b.rest, b.mode, themes, b.bursts ?? 0), rpe: true, knee: true, pace: b.pace ?? (b.focus === 'slow' ? 'calm' : s.settings.pace) };
     }
     case 'workout': return { ...base, kind: 'workout', workout: b.workout, phases: workoutPhases(s, b.workout), rpe: true, knee: b.workout === 'legs' };
     // without the book: the calisthenics of this app for the same muscles
     case 'lift': { const w = workoutById(b.split); return { ...base, title: w.name, kind: 'workout', workout: b.split, phases: workoutPhases(s, b.split), rpe: true, knee: b.split === 'legs', min: w.min }; }
     case 'prep': {
-      const phases = b.mode === 'doses' ? dosePhases(s, day) : chainPhases(s, day), test = b.mode !== 'doses' && mondayPrep(s, day).test;
+      const test = b.mode === 'test' || (b.mode === 'chain' && mondayPrep(s, day).test);
+      const phases = b.mode === 'doses' ? dosePhases(s, day) : test ? testPhases(s, day) : chainPhases(s, day);
       return { ...base, kind: 'prep', prep: test ? 'test' : b.mode === 'doses' ? 'doses' : 'chain', phases, rpe: b.mode !== 'doses', knee: b.mode !== 'doses' };
     }
     case 'pace': return { ...base, kind: 'pace', phases: pacePhases(b), per1k: b.per1k, trial: b.test && !b.bike, rpe: true, knee: true, stage: b.warm };
@@ -312,7 +376,7 @@ export function sessionFor(s: State, day: DayKey, b: Block): Session {
     case 'walk': return { ...base, kind: 'walk', phases: [], rpe: false, knee: false };
     case 'shower': return { ...base, kind: 'shower', phases: showerPhases(b.cycles), rpe: false, knee: false };
     case 'meditation': return { ...base, kind: 'meditation', phases: [ready('Un loc liniștit', MEDIT_CUE, 5), { tag: 'medit', sec: b.sec, title: 'Meditație', sub: spoken(b.sec), cue: MEDIT_CUE, bell: true }], rpe: false, knee: false };
-    case 'breath': return { ...base, kind: 'breath', phases: breathPhases(), rpe: false, knee: false };
+    case 'breath': return { ...base, kind: 'breath', phases: breathPhases(b.sec), rpe: false, knee: false };
     case 'intervals': {
       const out: Phase[] = [ready(b.move, b.how)];
       for (let i = 0; i < b.sets; i++) {
@@ -322,11 +386,13 @@ export function sessionFor(s: State, day: DayKey, b: Block): Session {
       return { ...base, kind: 'intervals', phases: out, rpe: true, knee: true };
     }
     case 'run': {
-      const stage = runStageOf(s);
-      return { ...base, kind: 'run', stage, phases: runPhases(stage), rpe: true, knee: true };
+      const stage = runStageOf(s), rw = runWalk(stage, runCap(s.log, day), b.sec);
+      return { ...base, kind: 'run', stage, runSec: rw.ran, capped: rw.capped, phases: runWalkPhases(rw, stage, s.settings.z2Hr), rpe: true, knee: true };
     }
     case 'cond': return { ...base, kind: 'cond', phases: condPhases(b.cond, s.log, isDeload(s, day)), rpe: true, knee: true };
     case 'ath': return athleticSession(s, day, b.id, b.day, isDeload(s, day));
+    case 'gym': return gymSession(s, day, b.id, b.day, b.lead, b.min);
+    case 'cardio': return cardioSession(s, day, b.id, b.title, b.spec, b.min);
   }
 }
 export const TOOL_NAMES: Record<ToolId, string> = {

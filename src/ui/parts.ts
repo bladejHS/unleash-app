@@ -60,7 +60,8 @@ export function summary(e: Entry): string {
     else out.push(`${many(e.prep.length, 'serie', 'serii')}, ${many(e.prep.reduce((t, x) => t + x.reps, 0), 'repetare', 'repetări')}`);
   }
   if (e.kind === 'pace') out.push(e.trial !== undefined ? `1 km în ${clock(e.trial)} (${speedText(e.trial)})` : `${many(e.rounds ?? 0, 'bucată', 'bucăți')}${e.pace ? ` la ${speedText(e.pace)}` : ''}`);
-  if (e.kind === 'run' && e.stage !== undefined) out.push(runSplit(e.stage));
+  if (e.kind === 'run' && e.runSec !== undefined) out.push(`${many(Math.round(e.runSec / 60), 'minut', 'minute')} de alergare`);
+  else if (e.kind === 'run' && e.stage !== undefined) out.push(runSplit(e.stage));
   if (e.kind === 'cond') {
     const km = (e.laps ?? []).filter((x) => x.m >= 400);
     out.push(km.length ? km.map((x) => `${x.name} ${clock(x.sec)}`).join(', ') : many(e.rounds ?? 0, 'bucată', 'bucăți'));
@@ -84,10 +85,11 @@ export function blockRow(b: Block, i: number, day: DayKey, next: boolean): strin
   const e = entryOf(day, b.id);
   const more = b.kind === 'lift' ? `<button class="link" data-act="lift-day" data-id="${b.id}" data-day="${day}">${savedPack() ? 'Exercițiile zilei' : 'Deschide cartea'}</button>`
     : b.kind === 'ath' ? `<button class="link" data-act="ath-day" data-v="${b.day}" data-id="${b.id}" data-day="${day}">Exercițiile zilei</button>`
-      : b.kind === 'cond' ? `<button class="link" data-act="ath-cond" data-v="${b.cond}" data-id="${b.id}" data-day="${day}">Ce conține</button>` : '';
+      : b.kind === 'cond' ? `<button class="link" data-act="ath-cond" data-v="${b.cond}" data-id="${b.id}" data-day="${day}">Ce conține</button>`
+        : b.kind === 'gym' ? `<button class="link" data-act="gym-day" data-v="${b.day}" data-lead="${b.lead}" data-id="${b.id}" data-day="${day}">Exercițiile zilei</button>` : '';
   return `<li class="block${e ? ' done' : ''}${next ? ' next' : ''}" data-key="${b.id}">
     <span class="idx" aria-hidden="true">${e ? ICON.check : String(i + 1).padStart(2, '0')}</span>
-    <div class="bl-text"><b>${esc(b.title)}</b><small>${esc(b.dose)}${b.kind === 'lift' || b.kind === 'ath' || b.dose === `${b.min} min` ? '' : ` · ${b.min} min`}</small>${e ? `<small class="got">${esc(summary(e))}</small>` : ''}${more || b.swap ? `<div class="bl-more">${more}${b.swap ? `<details class="why"><summary>De ce</summary><p>${esc(b.swap)}</p></details>` : ''}</div>` : ''}</div>
+    <div class="bl-text"><b>${esc(b.title)}</b><small>${esc(b.dose)}${b.kind === 'lift' || b.kind === 'ath' || b.kind === 'gym' || b.dose === `${b.min} min` ? '' : ` · ${b.min} min`}</small>${e ? `<small class="got">${esc(summary(e))}</small>` : ''}${more || b.swap ? `<div class="bl-more">${more}${b.swap ? `<details class="why"><summary>De ce</summary><p>${esc(b.swap)}</p></details>` : ''}</div>` : ''}</div>
     <button class="play${e ? ' again' : ''}" data-act="start" data-id="${b.id}" data-day="${day}" aria-label="${e ? 'Încă o dată' : 'Pornește'}: ${esc(b.title)}">${ICON.play}</button>
   </li>`;
 }
@@ -95,7 +97,7 @@ export function blockRow(b: Block, i: number, day: DayKey, next: boolean): strin
 /** The head of a session of the day: its number, how much it holds, and for the second, when. */
 export function sessionHead(n: 0 | 1 | 2, list: readonly Block[]): string {
   const min = list.reduce((t, b) => t + b.min, 0), what = `${many(list.length, 'bloc', 'blocuri')} · ${min} min`;
-  return `<h2 class="session-h">${n === 0 ? '<span>Antrenamentul</span>' : `<span>Sesiunea</span><b>${n}</b>`}<small>${n === 2 ? `La 4–6 ore după prima · ${what}` : what}</small></h2>`;
+  return `<h2 class="session-h">${n === 0 ? '<span>Antrenamentul</span>' : `<span>Sesiunea</span><b>${n}</b>`}<small>${n === 2 ? `La cel puțin 3 ore după prima · ${what}` : what}</small></h2>`;
 }
 
 export const weekOf = (day: DayKey): Combo | undefined => weekCombo(weekIndex(state.learnStart, day), state.profile.rules);

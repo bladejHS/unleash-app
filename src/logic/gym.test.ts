@@ -13,7 +13,7 @@ import { fresh, parse, written } from './store.ts';
 import { addDays } from './time.ts';
 import type { Entry, State } from './types.ts';
 
-const MON = '2027-01-04', TUE = addDays(MON, 1), SUN = addDays(MON, 6);
+const MON = '2026-06-01', TUE = addDays(MON, 1), SUN = addDays(MON, 6);
 const row = (id: string, more: Partial<BookRow> = {}): BookRow => ({ ss: '', en: id, id, tech: '', wu: '1-2', ws: 3, reps: '6-8', early: '~7-8', last: '~8-9', rest: '2-3 min', s1: '', s1id: '', s2: '', s2id: '', time: '', ...more });
 const day = (name: string, rows: BookRow[]): BookDay => ({ name, time: '45-60 min', rest: '0', rows });
 const PACK: BookPack = {

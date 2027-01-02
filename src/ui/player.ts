@@ -7,13 +7,14 @@ import { checklistFor } from '../logic/book.ts';
 import { savedPack } from '../logic/bookstore.ts';
 import { comboById, FOOT_MOVES, gapAfter, isKick, isKnee, isPunch, NUMBERS, pickNext, poolFor, REACT_GAP, ROPE_MOVES, type Combo } from '../logic/combos.ts';
 import { exerciseById } from '../logic/exercises.ts';
-import { correctSet, e1rm, isRecord as liftRecord, lastDone, loadOf, ro, suggestNext, warmupSets, type SetLog, type Suggestion } from '../logic/lifting.ts';
-import { KNEE_SORE, nextRunStage, runDose } from '../logic/plan.ts';
+import { backoffKg, correctSet, e1rm, isRecord as liftRecord, lastDone, loadOf, ro, warmupSets, type SetLog, type Suggestion } from '../logic/lifting.ts';
+import { KNEE_SORE, nextRunStage, runSplit } from '../logic/plan.ts';
 import { FROM_TEXT, liftDay, TECH_TEXT, type LiftPlan } from '../logic/ppl.ts';
 import { paceFrom, paceText, TEST_NAMES } from '../logic/prep.ts';
 import { earnedNext, isRecord, lastLog, tooHard } from '../logic/progress.ts';
 import { rebuildLift, rebuildWorkout, reactPick, type LiftInfo, type Phase, type Session } from '../logic/session.ts';
 import { newId } from '../logic/store.ts';
+import { suggestRow } from '../logic/system.ts';
 import { clock } from '../logic/time.ts';
 import { lapSpread } from '../logic/athletic.ts';
 import type { Entry, ExLog, LapLog, LiftLog, PrepLog, TestId } from '../logic/types.ts';
@@ -121,7 +122,7 @@ function primeLift(r: Run, info: LiftInfo): void {
   if (!x) return;
   r.open = null; r.lrpe = null;
   if (!r.kg.has(x.row)) {
-    const last = lastDone(x.lift.id, x.rx.reps, state.log), sug = suggestNext(x.lift, x.rx, last?.sets, state.settings.dbMax);
+    const last = lastDone(x.lift.id, x.rx.reps, state.log), sug = suggestRow(x, last?.sets, state.settings.dbMax);
     r.sug.set(x.row, sug);
     r.kg.set(x.row, sug.kg ?? last?.sets[0]?.kg ?? 0);
   }
@@ -252,7 +253,12 @@ function keepLift(r: Run, x: LiftPlan, info: LiftInfo, kg: number): void {
   r.lifts.set(x.row, log);
   r.kg.set(x.row, kg);
   r.flash = '';
-  if (!info.last) {
+  if (x.backoff !== undefined && info.set === 0 && !info.last) {
+    // a top set harder than its target takes 5% more off the sets after it
+    const share = x.backoff + (r.lrpe !== null && r.lrpe > x.rx.earlyRpe + 1 ? 0.05 : 0), next = backoffKg(x.lift, kg, share);
+    r.kg.set(x.row, next);
+    r.flash = next === kg ? `Seriile următoare: tot ${ro(kg)} kg, la fel de rapid.` : `Seriile următoare: ${ro(next)} kg, cu ${Math.round(share * 100)}% mai ușor.`;
+  } else if (!info.last && x.backoff === undefined && x.rx.earlyRpe > 0) {
     const fix = correctSet(x.lift, kg, r.lrpe, x.rx.earlyRpe, state.settings.dbMax);
     if (fix) { r.kg.set(x.row, fix.kg); r.flash = fix.note; }
   }
@@ -290,8 +296,8 @@ function nextLine(r: Run): string {
   return `Apoi: ${n.title}${n.sec ? ` · ${clock(n.sec)}` : ''}`;
 }
 
-const stepper = (actName: string, value: number, label: string, big = false): string =>
-  `<div class="stepper${big ? ' big' : ''}"><button class="round" data-act="${actName}" data-by="-1" aria-label="Mai puține">${ICON.minus}</button><label><b>${value}</b><span>${esc(label)}</span></label><button class="round" data-act="${actName}" data-by="1" aria-label="Mai multe">${ICON.plus}</button></div>`;
+const stepper = (actName: string, value: number, label: string, big = false, by = 1): string =>
+  `<div class="stepper${big ? ' big' : ''}"><button class="round" data-act="${actName}" data-by="-${by}" aria-label="Mai puține">${ICON.minus}</button><label><b>${value}</b><span>${esc(label)}</span></label><button class="round" data-act="${actName}" data-by="${by}" aria-label="Mai multe">${ICON.plus}</button></div>`;
 
 function howHtml(x: LiftPlan): string {
   const list = checklistFor(savedPack(), x.lift.id);
@@ -307,10 +313,19 @@ export function swapHtml(x: LiftPlan, actName = 'p-swap'): string {
     ${x.byHand ? `<button class="link" data-act="${actName}" data-row="${x.row}" data-id="">Înapoi la alegerea automată</button>` : ''}</div>`;
 }
 
-const setsText = (sets: ReadonlyArray<{ kg: number; reps: number }>): string => {
+const setsText = (sets: ReadonlyArray<{ kg: number; reps: number }>, unit = ''): string => {
   const kg = sets[0]?.kg ?? 0;
-  return sets.every((s) => s.kg === kg) ? `${ro(kg)} kg × ${sets.map((s) => s.reps).join(', ')}` : sets.map((s) => `${ro(s.kg)} × ${s.reps}`).join(' · ');
+  return sets.every((s) => s.kg === kg) ? `${ro(kg)} kg × ${sets.map((s) => s.reps).join(', ')}${unit}` : sets.map((s) => `${ro(s.kg)} × ${s.reps}${unit}`).join(' · ');
 };
+/** Seconds for a hold, metres for a carry, nothing for reps. */
+const unitOf = (x: LiftPlan): string => (x.lift.timed ? ' s' : x.lift.dist ? ' m' : '');
+/** The top set and what follows it, in the training system. */
+function topLine(x: LiftPlan, info: LiftInfo): string {
+  if (x.backoff === undefined) return '';
+  const head = info.set === 0 ? 'Setul de vârf' : x.backoff ? 'Serie mai ușoară' : 'Aceeași greutate';
+  const text = info.set === 0 ? (x.rx.earlyRpe > 0 ? `Te oprești cu ${ro(10 - x.rx.earlyRpe)} repetări în rezervă.` : '') : x.backoff ? `Cu ${Math.round(x.backoff * 100)}% sub setul de vârf.` : 'Fiecare repetare cât de rapid poți.';
+  return `<p class="p-tech"><b>${head}.</b> ${esc(text)}</p>`;
+}
 
 function liftBody(r: Run, p: Phase): string {
   const info = p.lift, x = info ? rowOf(r, info.row) : undefined;
@@ -320,11 +335,13 @@ function liftBody(r: Run, p: Phase): string {
   const tech = info.last && x.tech ? TECH_TEXT[x.tech] : null;
   const warm = first && x.rx.warmups > 0 && kg > 0 && !e.timed && !e.assisted ? warmupSets(kg, x.rx.warmups, e.step || 2.5, barOf(e)) : [];
   const last = first ? lastDone(e.id, x.rx.reps, state.log) : undefined, sug = r.sug.get(x.row);
-  const rx = [`${x.repsText} ${e.timed ? 's' : 'repetări'}${x.side ? ' pe fiecare parte' : ''}`, `RPE ${info.last ? x.last : x.early}`, `pauză ${x.restText}`];
-  const was = done.length ? `Azi: ${setsText(done)}` : last ? `Data trecută: ${setsText(last.sets)}` : '';
+  const rx = [`${x.repsText} ${e.timed ? 's' : e.dist ? 'm' : 'repetări'}${x.side ? ' pe fiecare parte' : ''}`, x.rx.earlyRpe > 0 ? `RPE ${info.last ? x.last : x.early}` : x.early, `pauză ${x.restText}`];
+  const was = done.length ? `Azi: ${setsText(done, unitOf(x))}` : last ? `Data trecută: ${setsText(last.sets, unitOf(x))}` : '';
   return `<p class="kicker">${x.pair ? `${esc(x.pair)} · ` : ''}${esc(p.sub)}</p><h1>${esc(e.name)}</h1>
     <p class="p-rx">${rx.map(esc).join(' · ')}</p>
     ${x.swapped && first ? `<p class="p-why">În loc de ${esc(x.printed)}: ${esc(x.swapped)}.</p>` : ''}
+    ${x.note && first ? `<p class="p-why">${esc(x.note)}</p>` : ''}
+    ${topLine(x, info)}
     ${tech ? `<p class="p-tech"><b>Ultima serie: ${esc(tech.name)}.</b> ${esc(tech.how)}</p>` : ''}
     ${warm.length ? `<p class="p-warm"><b>Încălzire</b> ${warm.map((w) => `${ro(w.kg)} kg × ${w.reps}`).join(' · ')}</p>` : ''}
     <div class="p-load">
@@ -332,7 +349,7 @@ function liftBody(r: Run, p: Phase): string {
       <label><input type="text" inputmode="decimal" id="p-kg" data-change="p-kg" value="${ro(kg)}" autocomplete="off"><span>${unit}</span></label>
       <button class="round" data-act="p-kg" data-by="1" aria-label="Mai multe kilograme">${ICON.plus}</button>
     </div>
-    ${stepper('p-lreps', r.lreps, e.timed ? 'secunde' : 'repetări')}
+    ${stepper('p-lreps', r.lreps, e.timed ? 'secunde' : e.dist ? 'metri' : 'repetări', false, e.dist ? 5 : 1)}
     <div class="p-rpe"><span>Efortul (RPE), dacă vrei</span><div class="scale">${[6, 7, 8, 9, 10].map((n) => `<button class="${r.lrpe === n ? 'on' : ''}" data-act="p-lrpe" data-n="${n}" aria-pressed="${r.lrpe === n}">${n}</button>`).join('')}</div></div>
     ${was ? `<p class="p-last">${esc(was)}</p>` : ''}
     ${first && sug?.note ? `<p class="p-note">${esc(sug.note)}</p>` : ''}
@@ -423,8 +440,11 @@ function liftRows(r: Run): string {
   return [...r.lifts.values()].map((l) => {
     const x = rowOf(r, l.row);
     if (!x || !l.sets.length) return '';
-    const next = suggestNext(x.lift, x.rx, l.sets.map((s) => ({ kg: s.kg, reps: s.reps, rpe: s.rpe ?? null })), state.settings.dbMax);
-    return `<li><b>${esc(x.lift.name)}</b><span>${l.sets.map((s) => `${ro(s.kg)} kg × ${s.reps}${s.rpe ? ` · RPE ${s.rpe}` : ''}`).join('<br>')}</span>${next.kg !== null ? `<small class="up">Data viitoare: ${ro(next.kg)} kg, ${esc(next.reps)} repetări.</small>` : `<small>${esc(next.note)}</small>`}</li>`;
+    const sets = l.sets.map((s) => ({ kg: s.kg, reps: s.reps, rpe: s.rpe ?? null })), next = suggestRow(x, sets, state.settings.dbMax), top = sets[0];
+    const ahead = x.backoff !== undefined && top && top.kg > 0
+      ? `<small class="up">Maxim estimat: ${ro(e1rm(top.kg, top.reps, top.rpe))} kg. De aici pornește setul de vârf data viitoare.</small>`
+      : next.kg !== null ? `<small class="up">Data viitoare: ${ro(next.kg)} kg, ${esc(next.reps)}${unitOf(x) || ' repetări'}.</small>` : `<small>${esc(next.note)}</small>`;
+    return `<li><b>${esc(x.lift.name)}</b><span>${l.sets.map((s) => `${ro(s.kg)} kg × ${s.reps}${unitOf(x)}${s.rpe ? ` · RPE ${s.rpe}` : ''}`).join('<br>')}</span>${ahead}</li>`;
   }).join('');
 }
 
@@ -655,6 +675,12 @@ export const playerChanges: Record<string, (value: string) => void> = {
   'p-kg'() { const r = run, at = r && liftNow(r), kg = typedKg(); if (r && at && kg !== null) r.kg.set(at.x.row, kg); },
 };
 
+/** Seconds of running done: the run phases behind, and the one it stopped in. */
+function ranOf(r: Run): number {
+  const now = r.s.phases[r.i];
+  return r.s.phases.slice(0, r.i).reduce((t, p) => t + (p.tag === 'run' ? p.sec : 0), 0) + (now?.tag === 'run' ? Math.min(now.sec, Math.round(elapsed(r))) : 0);
+}
+
 function saveRun(): void {
   const r = run;
   if (!r) return;
@@ -667,7 +693,7 @@ function saveRun(): void {
   if (s.kind === 'lift') { e.lifts = [...r.lifts.values()].filter((l) => l.sets.length); if (s.lift) { e.program = s.lift.program; e.bookDay = s.lift.bookDay; } }
   if (s.kind === 'prep') { e.prep = r.prep; if (s.prep) e.prepMode = s.prep; }
   if (s.kind === 'pace') { e.rounds = r.done; if (r.trial === null) { if (s.per1k) e.pace = s.per1k; } else if (r.trial >= TRIAL_MIN) e.trial = r.trial; }
-  if (s.kind === 'run' && s.stage !== undefined) e.stage = s.stage;
+  if (s.kind === 'run') { if (s.stage !== undefined) e.stage = s.stage; e.runSec = ranOf(r); }
   if (s.rpe && r.rpe !== null) e.rpe = r.rpe;
   if (s.knee && r.knee !== null) e.knee = r.knee;
   if (r.note.trim()) e.note = r.note.trim();
@@ -685,8 +711,9 @@ function saveRun(): void {
     if (ups.length) act(() => { for (const l of ups) state.levels[l.id] = l.level + 1; }, `Urci la ${ups.map((l) => exerciseById(l.id)?.vars[l.level + 1] ?? '').join(', ')}`);
   }
   if (s.kind === 'run' && s.stage !== undefined && state.settings.run === 'steps') {
-    const knee = r.knee ?? 0, rpe = r.rpe ?? 7;
-    const step = r.rpe !== null && r.knee !== null ? nextRunStage(s.stage, rpe, knee) : knee >= KNEE_SORE || rpe >= 9 ? nextRunStage(s.stage, rpe, knee) : s.stage;
-    if (step !== s.stage) act(() => { state.runStage = step; }, step > s.stage ? `Duminica viitoare: ${runDose(step)}` : `Un pas înapoi: ${runDose(step)}`);
+    // the step climbs only after the whole of it was run: cut by the ceiling or stopped early, it waits
+    const knee = r.knee ?? 0, rpe = r.rpe ?? 7, short = s.capped === true || (e.runSec ?? 0) < (s.runSec ?? 0);
+    const step = r.rpe !== null && r.knee !== null ? nextRunStage(s.stage, rpe, knee, short) : knee >= KNEE_SORE || rpe >= 9 ? nextRunStage(s.stage, rpe, knee) : s.stage;
+    if (step !== s.stage) act(() => { state.runStage = step; }, step > s.stage ? `Data viitoare: ${runSplit(step)}` : `Un pas înapoi: ${runSplit(step)}`);
   }
 }

@@ -27,7 +27,8 @@ function gymHtml(): string {
   const s = state.settings, open = savedPack() !== null;
   return `<section class="panel">
     <h2 class="ph-title">Sala</h2>
-    <p class="lead first">Zilele de sală vin din programul de atletism din pozele tale: Upper 1 marți, Upper 2 vineri, Lower 1 și Lower 2 duminică, pe rând. Exercițiile sunt cele din poze, fără înlocuiri.</p>
+    <p class="lead first">Patru zile de sală: Lower A luni, Upper A miercuri, Lower B vineri, Upper B sâmbătă. Fără genuflexiuni cu bara pe spate și fără împins cu bara la piept; genunchiul notat schimbă singur exercițiile care îl încarcă.</p>
+    ${toggle('noAxial', s.noAxial, 'Fără greutate pe umeri la genuflexiuni', 'Hack Squat devine Leg Press. Împinsul deasupra capului rămâne.')}
     <div class="field"><span>Cele mai grele gantere: ${s.dbMax} kg</span><div class="chips seg">${[30, 40, 50, 60].map((v) => `<button class="chip${s.dbMax === v ? ' on' : ''}" data-act="dbmax" data-v="${v}">${v}</button>`).join('')}</div><small class="hint">Peste ele, progresul vine din repetări și din coborâri lente.</small></div>
     <div class="field"><span>Cartea: Jeff Nippard, „The Muscle Ladder”</span>${open
       ? `<p class="lead first">Deschisă pe telefonul acesta: la „Cum se face” apar și pașii din carte, unde îi are.</p><button class="link" data-act="book-forget">${isArmed('book-forget') ? 'Sigur? Apasă din nou' : 'O închid pe telefonul acesta'}</button>`
@@ -61,8 +62,14 @@ export function settingsHtml(build: string): string {
   </section>
   <section class="panel">
     <h2 class="ph-title">Planul</h2>
-    <div class="field"><span>Săriturile (coarda, genuflexiunile cu săritură)</span>${seg<Auto>('jumps', s.jumps, [['auto', 'Automat'], ['on', 'Mereu'], ['off', 'Niciodată']])}<small class="hint">${esc(s.jumps === 'auto' ? `Automat: sub ${LAND_MAX_KG} kg și cu genunchiul liniștit. ` : '')}${esc(gate.why)}</small></div>
-    <label class="field"><span>Ținta la 1 km</span><select data-change="run-goal"><option value=""${s.runGoal === null ? ' selected' : ''}>Fără țintă: din teste</option>${GOALS.map((g) => `<option value="${g}"${s.runGoal === g ? ' selected' : ''}>${clock(g)} · ${speedText(g)}</option>`).join('')}</select><small class="hint">Din blocul 2, bucățile merg la viteza țintei, dar niciodată cu mai mult de 8% peste ultimul test. Fără țintă, cu 5% peste ultimul test. Viteza e cea de pus pe bandă.</small></label>
+    <div class="field"><span>Săriturile și aterizările</span>${seg<Auto>('jumps', s.jumps, [['auto', 'Automat'], ['on', 'Mereu'], ['off', 'Niciodată']])}<small class="hint">${esc(s.jumps === 'auto' ? `Automat: sub ${LAND_MAX_KG} kg și cu genunchiul liniștit. ` : '')}${esc(gate.why)}</small></div>
+    <form class="two" data-form="heart">
+      <label class="field"><span>Pulsul maxim</span><input type="text" inputmode="numeric" pattern="[0-9]*" name="max" value="${s.hrMax ?? ''}" placeholder="bpm"></label>
+      <label class="field"><span>Plafonul zonei 2</span><input type="text" inputmode="numeric" pattern="[0-9]*" name="z2" value="${s.z2Hr ?? ''}" placeholder="bpm"></label>
+      <button class="pill full span" type="submit">Salvez pulsul</button>
+    </form>
+    <p class="hint">Cu centura de puls: plafonul zonei 2 îl dă testul vorbirii din săptămâna 5 (ultima treaptă la care mai vorbești în propoziții întregi), iar pulsul maxim doar dacă l-ai atins la un test. Fără ele, vocea te ghidează după respirație.</p>
+    <label class="field"><span>Ținta la 1 km</span><select data-change="run-goal"><option value=""${s.runGoal === null ? ' selected' : ''}>Fără țintă: din teste</option>${GOALS.map((g) => `<option value="${g}"${s.runGoal === g ? ' selected' : ''}>${clock(g)} · ${speedText(g)}</option>`).join('')}</select><small class="hint">Testul de 1 km din săptămâna 5 îți arată cât mai ai până la ea. Viteza e cea de pus pe bandă.</small></label>
   </section>
   ${gymHtml()}
   ${linkHtml()}
@@ -78,7 +85,7 @@ export function settingsHtml(build: string): string {
     <button class="quiet danger" data-act="reset">${isArmed('reset') ? 'Sigur? Apasă din nou și se șterge tot' : 'Șterg tot și o iau de la capăt'}</button>
   </section>
   <section class="part about">
-    <p>Planul și ideile vin din cartea „Unleash Your Inner Beast”, spuse cu alte cuvinte și adaptate pentru kickboxing și pentru un sportiv înalt. Nu e un sfat medical: la o durere care nu trece, mergi la un medic.</p>
+    <p>Ideile de bază vin din cartea „Unleash Your Inner Beast”, spuse cu alte cuvinte și adaptate pentru kickboxing și pentru un sportiv înalt; sistemul de antrenament, din studii și din practica antrenorilor de top. Nu e un sfat medical: la o durere care nu trece, mergi la un medic.</p>
     <p class="hint">Versiunea ${esc(build)}</p>
   </section>`;
 }
@@ -135,6 +142,15 @@ export const settingForms: Record<string, (form: HTMLFormElement) => void> = {
       const next = get('kg') === '' ? null : Math.round(kg * 10) / 10;
       if (next !== state.profile.weightKg) { state.profile.weightKg = next; state.profile.weightAt = next === null ? null : today(); }
     }, 'Profilul e salvat');
+  },
+  heart(form) {
+    const get = (name: string) => { const x = form.elements.namedItem(name); return x instanceof HTMLInputElement ? x.value.trim() : ''; };
+    const max = get('max') === '' ? null : Math.round(Number(get('max'))), z2 = get('z2') === '' ? null : Math.round(Number(get('z2')));
+    if (max !== null && !(max >= 100 && max <= 230)) { toast('Pulsul maxim, între 100 și 230'); return; }
+    if (z2 !== null && !(z2 >= 80 && z2 <= 220)) { toast('Plafonul zonei 2, între 80 și 220'); return; }
+    if (max !== null && z2 !== null && z2 >= max) { toast('Plafonul zonei 2 e sub pulsul maxim'); return; }
+    for (const x of form.querySelectorAll('input')) x.blur();
+    act(() => { state.settings.hrMax = max; state.settings.z2Hr = z2; }, 'Pulsul e salvat');
   },
 };
 

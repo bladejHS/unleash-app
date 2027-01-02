@@ -4,7 +4,7 @@
    end of the day, in the cool-down, and on Saturday. */
 
 export interface Move { name: string; sec: number; cue: string; sides?: boolean }
-export type RoutineId = 'stretch-push' | 'stretch-pull' | 'mobility' | 'cooldown' | 'neck';
+export type RoutineId = 'stretch-push' | 'stretch-pull' | 'mobility' | 'cooldown' | 'neck' | 'stretch' | 'knee' | 'knee-easy';
 export interface Routine { id: RoutineId; name: string; intro: string; moves: Move[] }
 
 function stretching(kind: 'push' | 'pull'): Move[] {
@@ -33,6 +33,25 @@ function stretching(kind: 'push' | 'pull'): Move[] {
       : { name: 'Active Hang', sec: 60, cue: 'Atârni cu umerii trași în jos câteva secunde, te lași ușor și reiei.' },
     { name: 'Easy Shadow', sec: 75, cue: 'Pumni relaxați, brațul întins complet, umerii liberi. Încălzirea se termină în gardă.' },
   ];
+}
+
+/** Thursday's work for the knees and the hips, twice around. A quiet knee holds the split squat; a knee that spoke this
+ *  week (3 or more) gets the wall sit, the isometric that calms patellar tendon pain. */
+function knee(sore: boolean): Routine {
+  const first: Move = sore
+    ? { name: 'Wall Sit', sec: 45, cue: 'Spatele pe perete, genunchii la 60–90°, cât durerea rămâne sub 3 din 10. Ține și respiră.' }
+    : { name: 'Split-Squat Hold', sec: 50, sides: true, cue: 'Fandare pe loc, genunchiul din spate la o palmă de sol: ții 25 de secunde pe fiecare picior, trunchiul drept.' };
+  const round: Move[] = [
+    first,
+    { name: 'Single-Leg Glute Bridge', sec: 60, sides: true, cue: 'Pe spate, un picior sus: urci șoldul strângând fesierul, 10 repetări lente pe fiecare parte.' },
+    { name: 'Side-Lying Abduction', sec: 60, sides: true, cue: 'Culcat pe o parte, piciorul de sus întins urcă fără să se rotească: 15 repetări pe fiecare parte.' },
+    { name: 'Copenhagen Hold', sec: 40, sides: true, cue: 'Pe o parte, genunchiul de sus pe bancă, șoldul sus: 20 de secunde pe fiecare parte.' },
+  ];
+  return {
+    id: sore ? 'knee-easy' : 'knee', name: 'Knee & Hip Work',
+    intro: sore ? 'Genunchiul a vorbit săptămâna asta: zidul în loc de fandare, restul la fel. Două ture.' : 'Genunchii și șoldurile, de două ori: fandarea ținută, puntea pe un picior, abducția, Copenhaga.',
+    moves: [...round, { name: 'Rest', sec: 30, cue: 'Respiri. Urmează a doua tură.' }, ...round],
+  };
 }
 
 export const ROUTINES: Routine[] = [
@@ -87,19 +106,35 @@ export const ROUTINES: Routine[] = [
   },
   {
     id: 'neck', name: 'Neck Isometrics',
-    intro: 'Separat de plan, de 2–3 ori pe săptămână: un gât puternic ține capul la loviturile din kickboxing. Mâna doar se opune, capul nu se mișcă.',
+    intro: 'Miercuri după sală și joi seara: un gât puternic ține capul la loviturile din kickboxing. Mâna doar se opune, capul nu se mișcă.',
     moves: [
-      { name: 'Neck Hold: Front', sec: 10, cue: 'Palma pe frunte: împingi capul în ea, fără să se miște.' },
-      { name: 'Neck Hold: Back', sec: 10, cue: 'Palmele la ceafă: împingi capul înapoi în ele.' },
-      { name: 'Neck Hold: Left', sec: 10, cue: 'Palma pe partea stângă: împingi capul spre ea.' },
-      { name: 'Neck Hold: Right', sec: 10, cue: 'Palma pe partea dreaptă: împingi capul spre ea.' },
+      { name: 'Neck Hold: Front', sec: 15, cue: 'Palma pe frunte: împingi capul în ea, fără să se miște.' },
+      { name: 'Neck Hold: Back', sec: 15, cue: 'Palmele la ceafă: împingi capul înapoi în ele.' },
+      { name: 'Neck Hold: Left', sec: 15, cue: 'Palma pe partea stângă: împingi capul spre ea.' },
+      { name: 'Neck Hold: Right', sec: 15, cue: 'Palma pe partea dreaptă: împingi capul spre ea.' },
       { name: 'Rest', sec: 20, cue: 'Respiri, umerii jos. Urmează a doua tură.' },
-      { name: 'Neck Hold: Front', sec: 10, cue: 'Palma pe frunte.' },
-      { name: 'Neck Hold: Back', sec: 10, cue: 'Palmele la ceafă.' },
-      { name: 'Neck Hold: Left', sec: 10, cue: 'Palma pe partea stângă.' },
-      { name: 'Neck Hold: Right', sec: 10, cue: 'Palma pe partea dreaptă.' },
+      { name: 'Neck Hold: Front', sec: 15, cue: 'Palma pe frunte.' },
+      { name: 'Neck Hold: Back', sec: 15, cue: 'Palmele la ceafă.' },
+      { name: 'Neck Hold: Left', sec: 15, cue: 'Palma pe partea stângă.' },
+      { name: 'Neck Hold: Right', sec: 15, cue: 'Palma pe partea dreaptă.' },
     ],
   },
+  {
+    id: 'stretch', name: 'Stretch',
+    intro: '10 minute de întinderi ținute, la finalul zilei, când mușchii sunt calzi. Respiri lent și mergi doar până unde nu doare.',
+    moves: [
+      { name: 'Doorway Chest Stretch', sec: 60, cue: 'Antebrațul pe tocul ușii, pășești înainte până simți pieptul.' },
+      { name: 'Lat Stretch', sec: 80, sides: true, cue: 'Te ții de tocul ușii și împingi șoldul în spate: se întinde dorsalul.' },
+      { name: 'Hip Flexor Stretch', sec: 100, sides: true, cue: 'Genunchiul din spate pe sol, strângi fesierul și împingi șoldul înainte.' },
+      { name: 'Seated Hamstring Stretch', sec: 90, cue: 'Picioarele întinse în față, cobori pieptul spre genunchi cu spatele drept.' },
+      { name: 'Pigeon Stretch', sec: 120, sides: true, cue: 'Gamba în fața ta, piciorul din spate întins. Respiri și cobori.' },
+      { name: 'Calf Stretch', sec: 60, sides: true, cue: 'Mâinile pe perete, piciorul din spate întins, călcâiul pe sol.' },
+      { name: "Child's Pose", sec: 60, cue: 'Stai pe călcâie, brațele întinse înainte, fruntea jos.' },
+      { name: 'Neck Stretch', sec: 30, sides: true, cue: 'Urechea spre umăr, umărul opus coboară.' },
+    ],
+  },
+  knee(false),
+  knee(true),
 ];
 
 export function routineById(id: RoutineId): Routine {

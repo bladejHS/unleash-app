@@ -106,6 +106,12 @@ export interface LiftPlan {
   /** The athletic program: the label of the pair ("1a") and reps counted on each side. */
   pair?: string;
   side?: boolean;
+  /** The system: a top set at the week's RIR, then back-off sets this share lighter (0: the same weight). */
+  backoff?: number;
+  /** A deload or a block that keeps the strength: the weight of last time, held. */
+  hold?: 'deload' | 'keep';
+  /** How it is done today: the handles, the tempo, the stance. */
+  note?: string;
 }
 export interface LiftDay { program: number; bookDay: number; name: string; time: string; rows: LiftPlan[]; skipped: string[] }
 

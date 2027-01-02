@@ -142,6 +142,35 @@ export function suggestNext(e: Lift, rx: Prescription, last: SetLog[] | undefine
   return { kg, reps: `${Math.min(hi, weakest.reps + 1)}+`, why: 'same', note: `${kept}. Încearcă cel puțin o repetare în plus pe seria cu ${weakest.reps}.` };
 }
 
+const span = (lo: number, hi: number): string => (lo === hi ? String(lo) : `${lo}–${hi}`);
+
+/** The top set of a main lift (the training system, 2027-01-04): the weight for the week's reps at its reps in reserve,
+ *  from the estimated maximum of the last top set, never more than 7.5% over it. Only the first set counts: the back-off
+ *  sets after it are lighter on purpose. */
+export function suggestTop(e: Lift, rx: Prescription, last: SetLog[] | undefined, dbMax: number): Suggestion {
+  const top = (last ?? []).find((x) => x.reps > 0);
+  if (!top || top.kg <= 0 || e.step <= 0 || e.body || e.assisted || e.timed) return suggestNext(e, rx, last, dbMax);
+  const [lo, hi] = rx.reps, rir = Math.max(0, 10 - rx.lastRpe), max = e1rm(top.kg, top.reps, top.rpe);
+  const goal = roundTo(max / (1 + (Math.min(lo + 1, hi) + rir) / 30), e.step);
+  const kg = Math.max(least(e, top.kg), Math.min(goal, roundTo(top.kg * 1.075, e.step), e.equipment.includes('db') ? dbMax : Infinity));
+  return { kg, reps: span(lo, hi), why: kg > top.kg ? 'over' : kg < top.kg ? 'under' : 'same', note: `Setul de vârf: ${ro(kg)} kg pentru ${span(lo, hi)} repetări cu ${ro(rir)} în rezervă, din maximul estimat de ${ro(max)} kg. Apoi seriile mai ușoare.` };
+}
+
+/** A weight held on purpose: the deload week, a block that keeps the strength with little, or power and holds done by
+ *  intent, where the load stays and the speed (or the seconds) is the aim. */
+export function suggestHeld(e: Lift, rx: Prescription, last: SetLog[] | undefined, why: 'deload' | 'keep' | 'intent'): Suggestion {
+  const kg = (last ?? []).find((x) => x.reps > 0)?.kg;
+  if (kg === undefined) return suggestNext(e, rx, last, Infinity);
+  const [lo, hi] = rx.reps, reps = span(lo, hi);
+  const note = why === 'deload' ? 'Săptămâna 5: aceleași kilograme ca data trecută; te oprești cu 3 repetări în rezervă.'
+    : why === 'keep' ? 'Blocul ăsta păstrează forța: aceleași kilograme ca data trecută, un set de vârf și o serie mai ușoară.'
+      : e.timed ? `Ții ${reps} s pe fiecare parte, controlat.` : 'Aceeași greutate: fiecare repetare cât de rapid poți; seria se oprește când încetinește.';
+  return { kg, reps, why: 'same', note };
+}
+
+/** The back-off sets after a top set: a share lighter, in the steps the exercise has. */
+export const backoffKg = (e: Lift, kg: number, share: number): number => (share > 0 ? down(e, kg, share) : kg);
+
 /** Inside the session: a set more than one RPE point off its target moves the next set's weight by 5–10%. */
 export function correctSet(e: Lift, kg: number, rpe: number | null, target: number, dbMax: number): { kg: number; note: string } | null {
   if (rpe == null || (kg <= 0 && !e.body) || e.step <= 0) return null;
