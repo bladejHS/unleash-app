@@ -4,6 +4,7 @@ import { ATH_DAYS, ATH_PLANS, type AthDay } from '../data/athletic.ts';
 import { athDay, COND_NAMES, condPhases, partsOf, lastLap, minutesOf, PART_NAMES, partToolPhases, type CondId, type PartId } from '../logic/athletic.ts';
 import { lastDone, ro, suggestNext } from '../logic/lifting.ts';
 import { athleticSession, callOpts } from '../logic/session.ts';
+import { blockOf } from '../logic/plan.ts';
 import { isDeload } from '../logic/prep.ts';
 import { clock, isKey, type DayKey } from '../logic/time.ts';
 import { state, today } from './core.ts';
@@ -60,13 +61,16 @@ const startDay = (id: AthDay, key: string): void => { closeSheet(); play(athleti
 const tool = (k: string, v: string, icon: string, name: string, text: string): string =>
   `<li><button class="tool" data-act="ath-tool" data-k="${k}" data-v="${v}"><span class="ic">${icon}</span><b>${esc(name)}</b><small>${esc(text)}</small></button></li>`;
 
-/** The tools of the program, on the week page. */
+/** The tools of the program, on the plan page: the whole sessions, their parts one by one, the days of the gym. */
 export function athToolsHtml(): string {
   const km = lastLap(state.log, 1000);
-  return `<section class="part"><h3>Unelte de atletism</h3>
-    <p class="lead">Fiecare sesiune din poze, întreagă sau pe bucăți, și cele patru zile de sală. Ce faci de aici se salvează pe ziua de azi.</p>
-    <ul class="tools">${CONDS.map((c) => tool('cond', c, ICON.timer, COND_NAMES[c], COND_TEXT[c])).join('')}${PARTS.filter((p) => p !== 'row10k' && p !== 'z2run').map((p) => tool('part', p, ICON.timer, PART_NAMES[p], p === 'km4' && km ? `${PART_TEXT[p]} · ultima medie ${clock(km)}` : PART_TEXT[p])).join('')}${ATH_DAYS.map((d) => tool('day', d, ICON.plan, ATH_PLANS[d].title, `${ATH_PLANS[d].muscles} · ${ATH_PLANS[d].min} min`)).join('')}</ul>
-  </section>`;
+  return `<p class="lead first">Fiecare sesiune din poze, întreagă sau pe bucăți, și cele patru zile de sală. Ce faci de aici se salvează pe ziua de azi.</p>
+    <h3 class="sub">Sesiunile întregi</h3>
+    <ul class="tools">${CONDS.map((c) => tool('cond', c, ICON.timer, COND_NAMES[c], COND_TEXT[c])).join('')}</ul>
+    <h3 class="sub">Pe bucăți</h3>
+    <ul class="tools">${PARTS.filter((p) => p !== 'row10k' && p !== 'z2run').map((p) => tool('part', p, ICON.timer, PART_NAMES[p], p === 'km4' && km ? `${PART_TEXT[p]} · ultima medie ${clock(km)}` : PART_TEXT[p])).join('')}</ul>
+    <h3 class="sub">Zilele de sală</h3>
+    <ul class="tools">${ATH_DAYS.map((d) => tool('day', d, ICON.plan, ATH_PLANS[d].title, `${ATH_PLANS[d].muscles} · ${ATH_PLANS[d].min} min`)).join('')}</ul>`;
 }
 
 function rowsHtml(id: AthDay, half: boolean): string {
@@ -89,8 +93,8 @@ function daySheet(id: AthDay, start: string, half = false): void {
   });
 }
 
-function condSheet(id: CondId, start: string, half = false): void {
-  openSheet(() => `<div class="title"><div><p class="kicker">A doua sesiune · ${esc(half ? `Deload: ${HALF_TEXT[id]}` : COND_TEXT[id])}</p><h2>${esc(COND_NAMES[id])}</h2></div></div>
+function condSheet(id: CondId, start: string, half: boolean, second: boolean): void {
+  openSheet(() => `<div class="title"><div><p class="kicker">${second ? 'A doua sesiune' : 'Prima sesiune'} · ${esc(half ? `Deload: ${HALF_TEXT[id]}` : COND_TEXT[id])}</p><h2>${esc(COND_NAMES[id])}</h2></div></div>
     <ol class="blocks">${partsOf(id, half).map((p, i) => `<li class="block"><span class="idx" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span><div class="bl-text"><b>${esc(PART_NAMES[p])}</b><small>${esc(PART_TEXT[p])}</small></div><button class="play" data-act="ath-tool" data-k="part" data-v="${p}" aria-label="Doar partea asta: ${esc(PART_NAMES[p])}">${ICON.play}</button></li>`).join('')}</ol>
     <p class="hint">${id === 'zone2' ? 'Încălzirea și răcirea sunt în cronometru. Zona 2 înseamnă efort ușor: poți vorbi în propoziții întregi tot timpul. Afară sau pe bandă; vocea te întreabă la fiecare 10 minute dacă mai poți vorbi.' : id === 'row' ? 'Încălzirea și răcirea sunt în cronometru. Pe aparatul de ramat, cu monitorul pe 10.000 m; vocea îți spune sferturile.' : 'Încălzirea și răcirea sunt în cronometru. Pe pistă sau pe un teren plat; vocea îți spune pozițiile, pauzele și timpii. Pentru o singură parte, apasă pe ea.'}</p>
     ${start}`);
@@ -104,7 +108,7 @@ const startButton = (d: DOMStringMap): string => {
 
 export const athActs: Record<string, (d: DOMStringMap) => void> = {
   'ath-day'(d) { const v = d['v']; if (isDay(v)) daySheet(v, startButton(d), isDeload(state, sheetDay(d))); },
-  'ath-cond'(d) { const v = d['v']; if (isCond(v)) condSheet(v, startButton(d), isDeload(state, sheetDay(d))); },
+  'ath-cond'(d) { const v = d['v'], day = sheetDay(d); if (isCond(v)) condSheet(v, startButton(d), isDeload(state, day), blockOf(state, day, d['id'] ?? '')?.second === true); },
   'ath-tool'(d) {
     const k = d['k'], v = d['v'];
     if (k === 'cond' && isCond(v)) startCond(v, `tool-${v}`);

@@ -15,7 +15,11 @@ test('băutura izotonică pe trepte, ca la Viada', () => {
 test('sesiunile zilei: plimbarea, dușul și întinderile nu cer băutură', () => {
   const s = fresh('2027-01-04');
   const tue = sessionsOf(planFor(s, '2027-01-05'));
-  assert.equal(tue.length, 2); assert.equal(tue[1]?.name, 'Zone 2 Run');
+  assert.equal(tue.length, 2); assert.equal(tue[1]?.name, 'Alergare (Zona 2)');
+  // Thursday: the rowing alone first, the fight in the second
+  const thu = sessionsOf(planFor(s, '2027-01-07'));
+  assert.deepEqual(thu.map((x) => x.name), ['Prima sesiune', 'A doua sesiune']);
+  assert.equal(thu[0]?.min, 55);
   const wed = sessionsOf(planFor(s, '2027-01-06'));
   assert.deepEqual(wed.map((x) => x.name), ['Anaerobic Conditioning']);
   assert.equal(parse(written({ ...s, settings: { ...s.settings, hot: true } }))?.settings.hot, true);

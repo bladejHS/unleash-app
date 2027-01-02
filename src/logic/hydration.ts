@@ -7,13 +7,13 @@ import type { PlanDay } from './plan.ts';
 const TRAINING = new Set(['rounds', 'workout', 'lift', 'prep', 'pace', 'intervals', 'run', 'cond', 'ath']);
 
 export interface Session { name: string; min: number }
-/** The day's two sessions: the first is everything of the morning, the second the running or rowing added after it. */
+/** The day's two sessions, as the plan cuts them: the first, and the second a few hours later. */
 export function sessionsOf(plan: PlanDay): Session[] {
-  const first = plan.blocks.filter((b) => TRAINING.has(b.kind) && b.kind !== 'cond'), second = plan.blocks.filter((b) => b.kind === 'cond');
+  const training = plan.blocks.filter((b) => TRAINING.has(b.kind)), first = training.filter((b) => !b.second), second = training.filter((b) => b.second);
   const out: Session[] = [];
   const min1 = first.reduce((t, b) => t + b.min, 0), min2 = second.reduce((t, b) => t + b.min, 0);
   if (min1 > 0) out.push({ name: second.length ? 'Prima sesiune' : 'Antrenamentul', min: min1 });
-  if (min2 > 0) out.push({ name: second.map((b) => b.title).join(' + '), min: min2 });
+  if (min2 > 0) out.push({ name: second.length === 1 ? second[0]?.title ?? 'A doua sesiune' : 'A doua sesiune', min: min2 });
   return out;
 }
 

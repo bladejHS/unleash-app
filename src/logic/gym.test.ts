@@ -86,8 +86,8 @@ test('the athletic days: every exercise of the pictures is in the library, the p
   s.log.push(lifted(SUN, 2, { program: ATH_PROGRAM, block: 'sun-legs' }));
   assert.equal(lowerDay(s.log, SUN), 'lower1');
   assert.equal(lowerDay(s.log, addDays(SUN, 7)), 'lower2');
-  assert.equal(planFor(s, addDays(SUN, 7)).blocks[1]?.title, 'Lower Body 2');
-  const box = planFor(s, SUN).blocks[1];
+  assert.equal(planFor(s, addDays(SUN, 7)).blocks.find((b) => b.id === 'sun-legs')?.title, 'Lower Body 2');
+  const box = planFor(s, SUN).blocks.find((b) => b.id === 'sun-legs');
   assert.ok(box && box.kind === 'ath' && box.swap?.includes('niciunul înlocuit'));
 });
 
@@ -145,7 +145,7 @@ test('a kept state carries the sets, the tests, the picks and the goal; NUTRIX g
   const feed = buildFeed(s, addDays(MON, 2));
   assert.equal(feed.days[TUE]?.sessions.find((x) => x.id === 'tue-push')?.kind, 'workout');
   assert.equal(feed.days[MON]?.sessions.find((x) => x.id === 'mon-bw')?.kind, 'amrap');
-  assert.equal(feed.days[SUN]?.sessions.find((x) => x.id === 'sun-jog')?.name, 'Easy Jog');
+  assert.equal(feed.days[SUN]?.sessions.some((x) => x.id === 'sun-jog'), false, 'no jog on Sunday any more');
   s.tests.push({ id: 'k', day: addDays(MON, 27), at: 10, test: 'run1k', value: 360 });
   const later = buildFeed(s, addDays(MON, 37));
   assert.match(later.days[addDays(MON, 41)]?.sessions.find((x) => x.id === 'sun-jog')?.name ?? '', /Intervals/);

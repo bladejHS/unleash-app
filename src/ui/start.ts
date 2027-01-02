@@ -4,7 +4,7 @@ import { monday } from '../logic/time.ts';
 import type { Rules, Stance } from '../logic/types.ts';
 import { act, go, render, state, toast, today } from './core.ts';
 import { esc } from './dom.ts';
-import { MARK } from './icons.ts';
+import { MARK, RIP } from './icons.ts';
 import { posterTitle } from './parts.ts';
 
 export const isStart = (): boolean => state.born === null;
@@ -15,6 +15,7 @@ export function startHtml(): string {
     `<div class="chips seg">${options.map(([v, label]) => `<button type="button" class="chip${v === current ? ' on' : ''}" data-act="start-${name}" data-v="${v}" aria-pressed="${v === current}">${esc(label)}</button>`).join('')}</div>`;
   return `<section class="start">
     <div class="poster">
+      ${RIP}
       <div class="poster-head">${MARK}<p class="poster-when">Planul de 7 zile<small>Kickboxing, sală, alergare și minte</small></p></div>
       ${posterTitle(['Unleash', 'your inner', 'beast'])}
     </div>

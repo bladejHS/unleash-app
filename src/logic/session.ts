@@ -232,7 +232,7 @@ function pacePhases(b: Extract<Block, { kind: 'pace' }>): Phase[] {
     out.push({ tag: 'walk', sec: 300, title: 'Ușor', sub: 'Încălzirea', say: 'Ușor', lang: 'ro' });
   } else {
     const belt = `Pe bandă: 1% înclinare${b.easy ? `, alergarea la ${kmhText(b.easy)}` : ''}, mersul la ${kmhText(WALK_KMH)}.`;
-    out.push(ready('Încălzirea', `Zece minute ușor, în pașii de alergare și mers la care ai ajuns. Ritm în care poți vorbi. ${belt}`));
+    out.push(ready('Încălzirea', `Zece minute de alergare ușoară, în ritm în care poți vorbi. ${belt}`));
     for (const x of runSegments(b.warm, WARM_SEC)) {
       const speed = x.kind === 'run' ? (b.easy ? kmhText(b.easy) : '') : kmhText(WALK_KMH);
       out.push({ tag: x.kind, sec: x.sec, title: x.kind === 'run' ? 'Alergare ușoară' : 'Mers', sub: `Încălzirea · ${spoken(x.sec)}${speed ? ` · ${speed}` : ''}`, say: x.kind === 'run' ? 'Alergare' : 'Mers', lang: 'ro' });

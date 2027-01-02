@@ -3,7 +3,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import sharp from 'sharp';
 
-const PAGE = '#12110f', BLOOD = '#d4201a';
+// the icons keep the concrete they were drawn on; the launch images are the black of the pit the app opens on
+const PAGE = '#12110f', BLOOD = '#d4201a', PIT = '#000000';
 /** A slash pointed at both ends: two curves between the same ends, bowed apart in the middle. */
 const slash = ([ax, ay], [bx, by], [ox, oy], [ix, iy]) => `M${ax} ${ay}Q${ox} ${oy} ${bx} ${by}Q${ix} ${iy} ${ax} ${ay}Z`;
 const CLAWS = [
@@ -30,11 +31,11 @@ await icon(art(0.7), 512, 'icon-maskable-512.png');
 await icon(art(0.92), 180, 'apple-touch-icon.png');
 await icon(art(0.92), 32, 'favicon-32.png');
 
-// Without its own launch image an iPhone shows a white page before the first paint; the plain concrete runs into the app.
+// Without its own launch image an iPhone shows a white page before the first paint; the plain black runs into the app.
 const PHONES = [[440, 956, 3], [430, 932, 3], [428, 926, 3], [420, 912, 3], [414, 896, 3], [414, 896, 2], [414, 736, 3], [402, 874, 3], [393, 852, 3], [390, 844, 3], [375, 812, 3], [375, 667, 2], [320, 568, 2]];
 mkdirSync('public/start', { recursive: true });
 for (const [w, h, d] of PHONES) {
   const width = w * d, height = h * d;
-  await sharp({ create: { width, height, channels: 3, background: PAGE } }).png({ palette: true, colours: 2, compressionLevel: 9 }).toFile(`public/start/${width}x${height}.png`);
+  await sharp({ create: { width, height, channels: 3, background: PIT } }).png({ palette: true, colours: 2, compressionLevel: 9 }).toFile(`public/start/${width}x${height}.png`);
   console.log(`<link rel="apple-touch-startup-image" href="start/${width}x${height}.png" media="(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${d}) and (orientation: portrait)">`);
 }

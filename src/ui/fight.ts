@@ -1,5 +1,6 @@
-/* The fighting side: the tools with the caller, the level of the library, the combination of the week, the rules of
-   a tall fighter and every combination, each with its note and the coach or the fight it comes from. */
+/* The fighting side in three parts: the tools with the caller, with the level of the library and the combination of
+   the week; every combination, each with its note and the coach or the fight it comes from; the rules of a tall
+   fighter. */
 import { allowed, CAT_NAMES, CATS, COMBOS, comboById, LEVEL_AT, RULE_NAMES, RULE_NOTES, TALL_RULES, THEMES, usesLegs, type Level, type ThemeId } from '../logic/combos.ts';
 import { jumpsGate, kneeSore } from '../logic/plan.ts';
 import { MIX, TOOL_NAMES, toolDefaults, toolSession, type ToolId } from '../logic/session.ts';
@@ -9,9 +10,10 @@ import { wake, speak } from './audio.ts';
 import { render, state, today, ui } from './core.ts';
 import { esc, haptic } from './dom.ts';
 import { ICON } from './icons.ts';
-import { comboCard, top, weekOf } from './parts.ts';
+import { comboCard, hero, top, weekOf } from './parts.ts';
 import { play, strikes } from './player.ts';
 import { closeSheet, openSheet } from './sheet.ts';
+import { subsHtml } from './subs.ts';
 
 const LEVEL_TEXT: Record<Level, string> = {
   1: 'Lovituri simple și combinații de două: jab, teep, low kick, check.',
@@ -41,26 +43,27 @@ export function fightHtml(): string {
       ${c.level > level ? `<em class="lvl">${ICON.lock}<span>Nivelul ${c.level}</span></em>` : c.id === week?.id ? `<em class="star">${ICON.star}</em>` : !kicks && usesLegs(c) ? '<em class="lvl">pauză</em>' : ''}
     </button></li>`).join('')}</ul></section>`;
   }).join('');
-  return `${top()}
-  <section class="hero small"><p class="kicker">Lupte</p><h1><span>Kickboxing</span> pentru un om înalt</h1>
-    <div class="chips"><a class="chip" href="#/setari">${esc(RULE_NAMES[rules])}</a><a class="chip" href="#/setari">${state.profile.stance === 'orthodox' ? 'Gardă ortodoxă' : 'Gardă southpaw'}</a>${state.profile.heightCm ? `<a class="chip" href="#/setari">${state.profile.heightCm} cm</a>` : ''}</div></section>
-  <section class="panel level">
+  const tools = `<section class="panel level">
     <div class="level-top"><span class="big-n">${level}</span><span><b>Nivelul ${level} din 3</b><small>${next ? `${rounds} din ${LEVEL_AT[next]} runde de shadow, sac și reacție până la nivelul ${next}` : `${rounds} runde: toată biblioteca e în apel`}</small></span></div>
     <span class="meter"><i style="--v:${share.toFixed(3)}"></i></span>
     <p class="hint">${esc(LEVEL_TEXT[level])}${next ? ` Urmează: ${esc(LEVEL_TEXT[next].toLowerCase())}` : ''}</p>
   </section>
   ${kicks ? '' : '<div class="note warn"><p>Genunchiul a durut în ultimele 7 zile: apelul dă doar pumni, eschive și pași până la o notă sub 5.</p></div>'}
-  <h2 class="section">Unelte</h2>
   <ul class="tools">${TOOLS.map((t) => {
     const off = t.id === 'rope' && !gate.ok;
     return `<li><button class="tool${off ? ' off' : ''}" data-act="tool" data-tool="${t.id}"><span class="ic">${t.icon}</span><b>${esc(TOOL_NAMES[t.id])}</b><small>${esc(off ? 'Acum: pași pe sol în loc de coardă' : t.text)}</small></button></li>`;
   }).join('')}</ul>
-  ${comboCard(week, day)}
-  <details class="panel fold"><summary><h2>Regulile omului înalt</h2>${ICON.down}</summary><ol class="rules">${TALL_RULES.map((r) => `<li><b>${esc(r.t)}</b><span>${esc(r.p)}</span></li>`).join('')}</ol></details>
-  <h2 class="section">Biblioteca</h2>
-  <p class="lead">${esc(RULE_NOTES[rules])}${hidden ? ` ${hidden} combinații nu sunt permise la ${esc(RULE_NAMES[rules])} și nu apar.` : ''}</p>
+  ${comboCard(week, day)}`;
+  const library = `<p class="lead first">${esc(RULE_NOTES[rules])}${hidden ? ` ${hidden} combinații nu sunt permise la ${esc(RULE_NAMES[rules])} și nu apar.` : ''}</p>
   ${lib}`;
+  const tall = `<section class="panel"><ol class="rules">${TALL_RULES.map((r) => `<li><b>${esc(r.t)}</b><span>${esc(r.p)}</span></li>`).join('')}</ol></section>`;
+  return `${top()}
+  ${hero('Lupte', 'Kickboxing', 'pentru un om înalt')}
+  <div class="chips tags"><a class="chip" href="#/setari">${esc(RULE_NAMES[rules])}</a><a class="chip" href="#/setari">${state.profile.stance === 'orthodox' ? 'Gardă ortodoxă' : 'Gardă southpaw'}</a>${state.profile.heightCm ? `<a class="chip" href="#/setari">${state.profile.heightCm} cm</a>` : ''}</div>
+  ${subsHtml('lupte', PARTS, (id) => (id === 'lib' ? library : id === 'tall' ? tall : tools))}`;
 }
+
+const PARTS = [{ id: 'tools', title: 'Unelte' }, { id: 'lib', title: 'Biblioteca' }, { id: 'tall', title: 'Omul înalt' }];
 
 export function comboSheet(id: string): void {
   openSheet(() => {

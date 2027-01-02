@@ -1,5 +1,5 @@
-/* Today: the day of the plan with its three blocks, the combination of the week, the questions of the day and the
-   principle the mind works on. */
+/* Today: the card of the day, its two sessions with their blocks and what to drink at them, the questions of the
+   day, the combination of the week and the principle the mind works on. */
 import { principleOf } from '../logic/mind.ts';
 import { planFor, type Block } from '../logic/plan.ts';
 import { blockAt, DELOAD_WEEK } from '../logic/prep.ts';
@@ -9,18 +9,21 @@ import { DAY_RO, dayMonth, daysBetween, weekday, type DayKey } from '../logic/ti
 import { act, state, today } from './core.ts';
 import { esc } from './dom.ts';
 import { closeSheet, openSheet } from './sheet.ts';
-import { ICON } from './icons.ts';
+import { ICON, RIP } from './icons.ts';
 import { hydrationHtml } from './hydration.ts';
-import { blockRow, comboCard, habitHtml, kneeWarn, num, posterLines, posterTitle, tally, top, warriorHtml, weekOf } from './parts.ts';
+import { blockRow, comboCard, habitHtml, kneeWarn, num, posterLines, posterTitle, sessionHead, tally, top, warriorHtml, weekOf } from './parts.ts';
 
 export function todayHtml(): string {
   const day = today(), plan = planFor(state, day), done = doneIds(state.log, day), st = dayState(state, day), run = streak(state, day);
-  const next = plan.blocks.findIndex((b) => !done.has(b.id));
+  const next = plan.blocks.find((b) => !done.has(b.id))?.id;
   const mark = state.days[day] ?? {};
   const p = principleOf(daysBetween(state.born ?? day, day));
   const sleep = mark.sleep, block = blockAt(state, day);
+  const first = plan.blocks.filter((b) => !b.second), second = plan.blocks.filter((b) => b.second);
+  const session = (n: 0 | 1 | 2, list: Block[]) => list.length ? `<section class="session" data-key="s${n}">${sessionHead(n, list)}<ol class="blocks">${list.map((b, i) => blockRow(b, i, day, b.id === next)).join('')}</ol></section>` : '';
   return `${top()}
   <section class="poster">
+    ${RIP}
     <div class="poster-head"><span class="poster-day">${esc(DAY_RO[weekday(day)] ?? '')}</span><p class="poster-when">${esc(dayMonth(day))}<small>Blocul\u00a0${block.n}, săptămâna\u00a0${block.week}</small></p>${block.week === DELOAD_WEEK ? '<span class="stamp">Deload</span>' : ''}</div>
     ${posterTitle(posterLines(plan.title))}
     ${plan.muscles ? `<p class="poster-muscles">${esc(plan.muscles)}</p>` : ''}
@@ -29,9 +32,9 @@ export function todayHtml(): string {
   </section>
   ${!state.profile.weightKg ? '<a class="note warn" href="#/setari"><p>Scrie-ți greutatea în Setări: de ea depind săriturile din plan.</p></a>' : ''}
   ${kneeWarn(day)}
-  <ol class="blocks">${plan.blocks.map((b, i) => blockRow(b, i, day, i === next)).join('')}</ol>
+  ${session(second.length ? 1 : 0, first)}
+  ${session(2, second)}
   ${hydrationHtml(day)}
-  ${comboCard(weekOf(day), day)}
   <section class="panel day-panel">
     <h2 class="ph-title">Ziua ta</h2>
     ${warriorHtml(day)}
@@ -43,7 +46,8 @@ export function todayHtml(): string {
     </div>
     <div class="chips"><button class="chip${mark.cold ? ' on won' : ''}" data-act="mark" data-k="cold" aria-pressed="${mark.cold === true}">${ICON.cold}<span>Duș rece</span></button><button class="chip${mark.massage ? ' on won' : ''}" data-act="mark" data-k="massage" aria-pressed="${mark.massage === true}">Masaj</button></div>
   </section>
-  <a class="panel principle" href="#/minte">
+  ${comboCard(weekOf(day), day)}
+  <a class="panel principle" href="#/minte" data-act="to-sub" data-page="minte" data-v="steps">
     <p class="kicker">Principiul ${p.n} din 9 · ${esc(p.en)}</p>
     <h2>${esc(p.title)}</h2>
     <p>${esc(p.idea)}</p>

@@ -1,9 +1,11 @@
 /* The week of the book (page 15), Monday to Sunday, with its blocks and the tips next to them (page 16), in
    kickboxing instead of boxing. Tuesday, Friday and Sunday lift with weights, from the athletic program of the pictures
    the athlete sent (2026-12-30: Upper 1, Upper 2, Lower 1 and 2 in turn), and Monday, Wednesday and Saturday get its
-   three running sessions as a second session. Two rules of the athlete change the book where it would
-   hurt: no landings from 120 kg up or while a knee hurts, and Sunday's jog grows from run/walk steps. All of it is
-   decided here, from the data, and each change says why. */
+   three running sessions as a second session. On 2027-01-02 the athlete moved the days into two sessions: Tuesday and
+   Friday run in zone 2 as the second one, Thursday rows 10,000 m alone in the first and fights in the second, and
+   Sunday lost its jog (the kilometre of the blocks stays). A rule of the athlete changes the book where it would hurt:
+   no landings from 120 kg up or while a knee hurts. All of it is decided here, from the data, and each change says
+   why. */
 import { ATH_PLANS, ATH_PROGRAM, type AthDay } from '../data/athletic.ts';
 import { athHalfMin, condDose, condPhases, COND_NAMES, lowerDay, minutesOf, type CondId } from './athletic.ts';
 import type { Focus } from './combos.ts';
@@ -31,6 +33,8 @@ interface BlockBase {
   book: string;
   /** Why it differs from the book, when it does. */
   swap?: string;
+  /** The second session of the day, a few hours after the first. */
+  second?: true;
 }
 export type Block = BlockBase & (
   | { kind: 'rounds'; rounds: number; work: number; rest: number; focus: Focus | null; mode: Mode }
@@ -150,16 +154,22 @@ function athBlock(id: string, day: AthDay, book: string, half: boolean): Block {
   return { id, title: p.title, dose: `${min} min`, min, book, kind: 'ath', day, swap: half ? 'Săptămâna de deload: jumătate din seriile fiecărui exercițiu, cu aceleași kilograme. Încălzirea rămâne întreagă.' : ATH_SWAP };
 }
 const COND_MIN: Record<CondId, number> = { speed: 60, anaerobic: 45, aerobic: 55, row: 55, zone2: 52 };
-const Z2_SWAP = 'Adăugat la cererea ta: 40 de minute de alergare ușoară în zona 2, la ritm de conversație. Las cel puțin 4–6 ore după prima sesiune.';
-function condBlock(id: string, cond: CondId, half: boolean, swap = 'A doua sesiune a zilei, din programul de atletism din pozele tale. Las cel puțin 4–6 ore între cele două sesiuni.'): Block {
-  if (half) return { id, title: cond === 'row' ? 'Row 5,000 m' : COND_NAMES[cond], dose: condDose(cond, true), min: minutesOf(condPhases(cond, [], true)), book: '', kind: 'cond', cond, swap: 'Săptămâna de deload: jumătate din sesiune, în ritm ușor. Încălzirea și răcirea rămân întregi.' };
-  return { id, title: COND_NAMES[cond], dose: condDose(cond), min: COND_MIN[cond], book: '', kind: 'cond', cond, swap };
+const Z2_SWAP = 'La cererea ta: 40 de minute de alergare ușoară în zona 2, la ritm de conversație.';
+/** A running or rowing session; unless said otherwise, the second of the day. */
+function condBlock(id: string, cond: CondId, half: boolean, swap = 'Din programul de atletism din pozele tale.', second = true): Block {
+  const when: { second?: true } = second ? { second: true } : {};
+  if (half) return { id, title: cond === 'row' ? 'Row 5,000 m' : COND_NAMES[cond], dose: condDose(cond, true), min: minutesOf(condPhases(cond, [], true)), book: '', kind: 'cond', cond, swap: 'Săptămâna de deload: jumătate din sesiune, în ritm ușor. Încălzirea și răcirea rămân întregi.', ...when };
+  return { id, title: COND_NAMES[cond], dose: condDose(cond), min: COND_MIN[cond], book: '', kind: 'cond', cond, swap, ...when };
 }
+const inSecond = (b: Block): Block => ({ ...b, second: true });
 
 // ---- the kilometre, from the second block
-/** Ten minutes of easy running before the pieces, at the run/walk step reached. */
+/** Ten minutes of easy running before the pieces. */
 export const WARM_SEC = 600;
-function paceBlock(s: State, day: DayKey, run: Extract<Sunday, { base: false }>, stage: number): Block {
+/** Without the Sunday jog there are no run/walk steps to climb: the warm-up runs all of its ten minutes, as the zone 2
+ *  runs of Tuesday and Friday do for forty. */
+const WARM_STEP = RUN_STEPS.length - 1;
+function paceBlock(s: State, day: DayKey, run: Extract<Sunday, { base: false }>): Block {
   const { test, legs, rest, per1k, easy, why } = run;
   const bike = kneeSore(s.log, day), work = legs.reduce((t, m) => t + (per1k ? pieceSec(per1k, m) : Math.round(m * 0.33)), 0);
   const min = Math.round((WARM_SEC + 60 + work + rest * Math.max(0, legs.length - 1) + 180) / 60);
@@ -168,7 +178,7 @@ function paceBlock(s: State, day: DayKey, run: Extract<Sunday, { base: false }>,
   const swap = bike
     ? `Genunchiul a durut în ultimele 7 zile: ${test ? 'patru minute tare' : 'aceleași bucăți'} pe AirBike sau pe rower, fără impact.`
     : `${why} Înainte: 10 minute de alergare ușoară${easy ? ` la ${kmhText(easy)}` : ''} și mers la ${kmhText(WALK_KMH)}, cu banda la 1% înclinare.`;
-  return { id: 'sun-jog', title, dose, min, book: '20 min jogging', swap, kind: 'pace', legs, rest, per1k, easy, test, bike, warm: stage };
+  return { id: 'sun-jog', title, dose, min, book: '20 min jogging', swap, kind: 'pace', legs, rest, per1k, easy, test, bike, warm: WARM_STEP };
 }
 
 // ---- the days
@@ -194,7 +204,7 @@ function weekPlan(s: State, day: DayKey, half: boolean): PlanDay {
     case 0: {
       const prep = mondayPrep(s, day);
       return {
-        idx, title: DAY_TITLES[0] ?? '', muscles: '', tips: ['Accent pe jab și pe jocul de picioare', 'Genuflexiuni, abdomene, flotări și tracțiuni', 'Mișcare și lovituri'],
+        idx, title: DAY_TITLES[0] ?? '', muscles: '', tips: ['Accent pe jab și pe jocul de picioare', 'Genuflexiuni, abdomene, flotări și tracțiuni', 'Mișcare și lovituri', 'A doua sesiune: viteză, pe pistă'],
         blocks: [
           rounds('mon-shadow', 'Shadow Kickboxing', 5, 180, rest, 'jab', 'shadow', '5 × 3 min shadow boxing'),
           prep.test
@@ -206,7 +216,7 @@ function weekPlan(s: State, day: DayKey, half: boolean): PlanDay {
       };
     }
     case 1: return {
-      idx, title: DAY_TITLES[1] ?? '', muscles: ATH_PLANS.upper1.muscles, tips: ['Încălzirea umerilor', 'Upper 1 în perechi, cu kilograme', 'Mișcări lente și curate', 'A doua sesiune: alergare în zona 2'],
+      idx, title: DAY_TITLES[1] ?? '', muscles: ATH_PLANS.upper1.muscles, tips: ['Încălzirea umerilor', 'Upper 1 în perechi, cu kilograme', 'Mișcări lente și curate', 'A doua sesiune: alergare în Zona 2'],
       blocks: [
         { id: 'tue-stretch', title: 'Full Body Stretching', dose: '15 min', min: 15, book: '15 min full body stretching, cu încălzirea umerilor', kind: 'routine', routine: 'stretch-push' },
         athBlock('tue-push', 'upper1', '60 min calisthenics: flotări (variante) și dips', half),
@@ -226,19 +236,19 @@ function weekPlan(s: State, day: DayKey, half: boolean): PlanDay {
     case 3: {
       const gate = jumpsGate(s, day);
       return {
-        idx, title: DAY_TITLES[3] ?? '', muscles: '', tips: ['Joc de picioare ușor', 'Accent pe combinații', 'Schimbări de unghi și putere'],
+        idx, title: DAY_TITLES[3] ?? '', muscles: '', tips: ['Prima sesiune: doar ramatul, în ritm constant', 'A doua sesiune: bătaia', 'Accent pe combinații', 'Schimbări de unghi și putere'],
         blocks: [
-          gate.ok
+          condBlock('thu-row', 'row', half, 'La cererea ta, singur în prima sesiune: 10.000 m la aparatul de ramat, în ritm constant, cu timpul notat. Fără impact pe genunchi.', false),
+          inSecond(gate.ok
             ? rounds('thu-rope', 'Jump Rope', 5, 180, 60, null, 'rope', '5 × 3 min jumping rope')
-            : rounds('thu-rope', 'Footwork Rounds', 5, 180, 60, null, 'feet', '5 × 3 min jumping rope', `În loc de coardă, pași de luptă pe sol, fără aterizări. ${gate.why}`),
-          rounds('thu-shadow', 'Shadow Kickboxing', 3, 180, rest, 'combo', 'shadow', '3 × 3 min shadow boxing'),
-          rounds('thu-bag', 'Heavy Bag', 10, 180, rest, 'power', 'bag', '10 × 3 min heavy bag training'),
-          condBlock('thu-row', 'row', half, 'Adăugat la cererea ta: 10.000 m la aparatul de ramat, în ritm constant, cu timpul notat. Fără impact pe genunchi.'),
+            : rounds('thu-rope', 'Footwork Rounds', 5, 180, 60, null, 'feet', '5 × 3 min jumping rope', `În loc de coardă, pași de luptă pe sol, fără aterizări. ${gate.why}`)),
+          inSecond(rounds('thu-shadow', 'Shadow Kickboxing', 3, 180, rest, 'combo', 'shadow', '3 × 3 min shadow boxing')),
+          inSecond(rounds('thu-bag', 'Heavy Bag', 10, 180, rest, 'power', 'bag', '10 × 3 min heavy bag training')),
         ],
       };
     }
     case 4: return {
-      idx, title: DAY_TITLES[4] ?? '', muscles: ATH_PLANS.upper2.muscles, tips: ['Încălzirea umerilor', 'Upper 2 în perechi, cu kilograme', 'Lucru pe distanță', 'A doua sesiune: alergare în zona 2'],
+      idx, title: DAY_TITLES[4] ?? '', muscles: ATH_PLANS.upper2.muscles, tips: ['Încălzirea umerilor', 'Upper 2 în perechi, cu kilograme', 'Lucru pe distanță', 'A doua sesiune: alergare în Zona 2'],
       blocks: [
         { id: 'fri-stretch', title: 'Full Body Stretching', dose: '15 min', min: 15, book: '15 min full body stretching, cu încălzirea umerilor', kind: 'routine', routine: 'stretch-pull' },
         athBlock('fri-pull', 'upper2', '60 min calisthenics: tracțiuni (variante)', half),
@@ -257,17 +267,12 @@ function weekPlan(s: State, day: DayKey, half: boolean): PlanDay {
       ],
     };
     default: {
-      const stage = runStageOf(s), steady = stage === RUN_STEPS.length - 1, run = sundayRun(s, day);
-      const jog: Block = run.base
-        ? {
-          id: 'sun-jog', title: steady ? 'Jogging' : 'Run / Walk', dose: steady ? '20 min' : runDose(stage), min: 20, book: '20 min jogging', kind: 'run', sec: RUN_SEC,
-          ...(half ? { swap: 'Săptămâna de deload: 20 de minute ușor, fără bucăți și fără test. Blocul următor pornește odihnit.' } : steady ? {} : { swap: `Cele 20 de minute cresc din pași de alergare și mers: pasul ${stage + 1} din ${RUN_STEPS.length}. Urci un pas când a fost ușor și genunchiul a tăcut. Din blocul 2 vin intervalele pentru 1 km.` }),
-        }
-        : paceBlock(s, day, run, stage);
-      const lower = lowerDay(s.log, day);
+      // no jog any more (the athlete's request, 2027-01-02): the kilometre of the blocks, its test and its pieces, stay
+      const run = sundayRun(s, day), lower = lowerDay(s.log, day), legs = athBlock('sun-legs', lower, '10 × 1 min jumping squats și 4 × 15 fandări pe fiecare picior', half);
       return {
-        idx, title: DAY_TITLES[6] ?? '', muscles: ATH_PLANS[lower].muscles, tips: ['Începi încet, respiri calm', run.base ? 'Crești viteza încet și constant' : 'Același ritm la fiecare bucată', `${ATH_PLANS[lower].title}: săriturile rapide, cu aterizări moi`],
-        blocks: [jog, athBlock('sun-legs', lower, '10 × 1 min jumping squats și 4 × 15 fandări pe fiecare picior', half)],
+        idx, title: DAY_TITLES[6] ?? '', muscles: ATH_PLANS[lower].muscles,
+        tips: [...(run.base ? ['Începi încet, cu încălzirea întreagă'] : [run.test ? 'Întâi 1 km contra timp' : 'Întâi 1 km în bucăți, același ritm la fiecare']), `${ATH_PLANS[lower].title}: săriturile rapide, cu aterizări moi`, 'Genunchiul, notat la final'],
+        blocks: run.base ? [legs] : [paceBlock(s, day, run), legs],
       };
     }
   }

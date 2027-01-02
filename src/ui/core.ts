@@ -19,8 +19,12 @@ interface Ui {
   tool: ToolSetup;
   /** A button that asks for a second tap, with the time of the first. */
   armed: { id: string; at: number } | null;
+  /** The part of each page that is open, by page. */
+  sub: Record<string, string>;
+  /** The next drawing swaps the part whole: the rows do not glide from the one before. */
+  cut: boolean;
 }
-export const ui: Ui = { tool: { tool: 'shadow', rounds: 3, work: 180, rest: 60, theme: 'mix' }, armed: null };
+export const ui: Ui = { tool: { tool: 'shadow', rounds: 3, work: 180, rest: 60, theme: 'mix' }, armed: null, sub: {}, cut: false };
 
 /** True on the second tap within four seconds; the first only arms the button. */
 export function twice(id: string): boolean {

@@ -1,5 +1,6 @@
-/* The mind, chapter II of the book: the answer of the morning, the daily routine of 28 days, the reason, the picture
-   of the end, the wins, and the nine principles with one thing to do for each. */
+/* The mind, chapter II of the book, in three parts: the answer of the morning, the daily routine of 28 days and the
+   tools of the mind; the reason, the picture of the end and the wins; the nine principles with one thing to do for
+   each. */
 import { HABIT_STEPS, PRINCIPLES, type MindAct } from '../logic/mind.ts';
 import { habitState } from '../logic/stats.ts';
 import { newId } from '../logic/store.ts';
@@ -7,8 +8,9 @@ import { addDays, shortDay, type DayKey } from '../logic/time.ts';
 import { act, save, state, today } from './core.ts';
 import { esc } from './dom.ts';
 import { ICON } from './icons.ts';
-import { habitHtml, num, top, warriorHtml } from './parts.ts';
+import { habitHtml, hero, num, top, warriorHtml } from './parts.ts';
 import { openSheet, closeSheet } from './sheet.ts';
+import { openSub, subsHtml } from './subs.ts';
 
 function warriorRun(day: DayKey): number {
   let n = 0, d = state.days[day]?.warrior ? day : addDays(day, -1);
@@ -26,18 +28,34 @@ const ACT_BUTTON: Record<Exclude<MindAct, null>, string> = {
   medit: '<button class="pill" data-act="tool" data-tool="medit">Meditație 10 min</button>',
 };
 
+const PARTS = [{ id: 'routine', title: 'Rutina' }, { id: 'why', title: 'Motivul' }, { id: 'steps', title: 'Cei 9 pași' }];
+
 export function mindHtml(): string {
-  const day = today(), runW = warriorRun(day), st = habitState(state, day), wins = [...state.wins].reverse();
   return `${top()}
-  <section class="hero small"><p class="kicker">Minte</p><h1><span>Disciplina</span> ține focul aprins</h1>
-    <p class="lead">Motivația e iasca ce aprinde focul. Disciplina e lemnul gros care îl ține. Iar disciplina se construiește din rutine.</p></section>
-  <section class="panel">${warriorHtml(day)}${runW > 1 ? `<p class="hint">Războinic ${runW} zile la rând.</p>` : ''}</section>
+  ${hero('Minte', 'Disciplina', 'ține focul aprins', 'Motivația e iasca ce aprinde focul. Disciplina e lemnul gros care îl ține. Iar disciplina se construiește din rutine.')}
+  ${subsHtml('minte', PARTS, (id) => (id === 'why' ? whyPart() : id === 'steps' ? stepsPart() : routinePart()))}`;
+}
+
+function routinePart(): string {
+  const day = today(), runW = warriorRun(day), st = habitState(state, day);
+  return `<section class="panel">${warriorHtml(day)}${runW > 1 ? `<p class="hint">Războinic ${runW} zile la rând.</p>` : ''}</section>
   <section class="panel">
     <div class="ph"><h2>Rutina de 28 de zile</h2><button class="link" data-act="habit-edit">Schimb</button></div>
     ${habitHtml(day, true)}
     <ul class="steps28">${HABIT_STEPS.map((x) => `<li class="${st.run >= x.day ? 'on' : ''}"><b>${x.day}</b><span>${esc(x.t)}</span></li>`).join('')}</ul>
   </section>
-  <section class="panel">
+  <h3 class="sub">Unelte pentru minte</h3>
+  <ul class="tools">
+    <li><button class="tool" data-act="tool" data-tool="medit"><span class="ic">${ICON.medit}</span><b>Meditație</b><small>10 minute, cu clopoțel</small></button></li>
+    <li><button class="tool" data-act="tool" data-tool="breath"><span class="ic">${ICON.breath}</span><b>Respirația 4-7-8</b><small>Șase seturi de câte patru cicluri</small></button></li>
+    <li><button class="tool" data-act="tool" data-tool="visual"><span class="ic">${ICON.star}</span><b>Vizualizare</b><small>Un minut cu imaginea ta</small></button></li>
+    <li><button class="tool" data-act="tool" data-tool="shower"><span class="ic">${ICON.cold}</span><b>Duș rece și cald</b><small>3 × (1 min rece, 1 min cald)</small></button></li>
+  </ul>`;
+}
+
+function whyPart(): string {
+  const wins = [...state.wins].reverse();
+  return `<section class="panel">
     <label class="field first"><span>De ce te antrenezi? Motivul pe care îl vezi înainte de o sesiune grea.</span><textarea id="why" rows="3" data-input="why" placeholder="De ce nu vrei să fii victimă? De ce tocmai tu să câștigi?">${esc(state.why)}</textarea></label>
     <label class="field"><span>Imaginea de la final: cum arăți, ce simți, ce spun cei care n-au crezut în tine. O vezi în ultima rundă.</span><textarea id="vision" rows="3" data-input="vision" placeholder="Peste un an…">${esc(state.vision)}</textarea></label>
   </section>
@@ -47,17 +65,12 @@ export function mindHtml(): string {
     <form class="inline" data-form="win"><input id="win" type="text" name="text" maxlength="200" placeholder="O victorie de azi, oricât de mică" enterkeyhint="done" autocomplete="off"><button class="pill full" type="submit" aria-label="Adaug">${ICON.plus}</button></form>
     ${wins.length ? `<ul class="wins">${wins.slice(0, 30).map((w) => `<li data-key="${w.id}"><span><small>${esc(shortDay(w.day))}</small>${esc(w.text)}</span><button class="round" data-act="win-del" data-id="${w.id}" aria-label="Șterg">${ICON.close}</button></li>`).join('')}</ul>` : ''}
     ${wins.length > 30 ? `<p class="hint">Și încă ${num(wins.length - 30)}.</p>` : ''}
-  </section>
-  <h2 class="section">Cei nouă pași</h2>
-  ${PRINCIPLES.map((p) => `<details class="panel fold principle-fold"><summary><span class="pn">${p.n}</span><h2>${esc(p.title)}<small>${esc(p.en)}</small></h2>${ICON.down}</summary>
-    <p>${esc(p.idea)}</p><p class="todo"><b>De făcut:</b> ${esc(p.todo)}</p>${p.act ? `<div class="acts">${ACT_BUTTON[p.act]}</div>` : ''}</details>`).join('')}
-  <h2 class="section">Unelte pentru minte</h2>
-  <ul class="tools">
-    <li><button class="tool" data-act="tool" data-tool="medit"><span class="ic">${ICON.medit}</span><b>Meditație</b><small>10 minute, cu clopoțel</small></button></li>
-    <li><button class="tool" data-act="tool" data-tool="breath"><span class="ic">${ICON.breath}</span><b>Respirația 4-7-8</b><small>Șase seturi de câte patru cicluri</small></button></li>
-    <li><button class="tool" data-act="tool" data-tool="visual"><span class="ic">${ICON.star}</span><b>Vizualizare</b><small>Un minut cu imaginea ta</small></button></li>
-    <li><button class="tool" data-act="tool" data-tool="shower"><span class="ic">${ICON.cold}</span><b>Duș rece și cald</b><small>3 × (1 min rece, 1 min cald)</small></button></li>
-  </ul>`;
+  </section>`;
+}
+
+function stepsPart(): string {
+  return PRINCIPLES.map((p) => `<details class="panel fold principle-fold"><summary><span class="pn">${p.n}</span><h2>${esc(p.title)}<small>${esc(p.en)}</small></h2>${ICON.down}</summary>
+    <p>${esc(p.idea)}</p><p class="todo"><b>De făcut:</b> ${esc(p.todo)}</p>${p.act ? `<div class="acts">${ACT_BUTTON[p.act]}</div>` : ''}</details>`).join('');
 }
 
 function habitSheet(): void {
@@ -88,7 +101,8 @@ export const mindActs: Record<string, (d: DOMStringMap) => void> = {
   },
   'habit-restart'() { closeSheet(); act(() => { state.habit.start = today(); }, 'Cele 28 de zile pornesc de azi'); },
   'win-del'(d) { act(() => { state.wins = state.wins.filter((w) => w.id !== d['id']); }, 'Victoria e ștearsă'); },
-  focus(d) { const x = document.getElementById(d['id'] ?? ''); if (x instanceof HTMLElement) { x.scrollIntoView({ block: 'center' }); x.focus({ preventScroll: true }); } },
+  // the fields are in the part of the reason: it opens first, then the field takes the keyboard within the same tap
+  focus(d) { openSub('minte', 'why'); const x = document.getElementById(d['id'] ?? ''); if (x instanceof HTMLElement) { x.scrollIntoView({ block: 'center' }); x.focus({ preventScroll: true }); } },
 };
 
 export const mindInputs: Record<string, (value: string) => void> = {

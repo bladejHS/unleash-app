@@ -13,7 +13,7 @@ import { esc, haptic } from './dom.ts';
 import { ICON } from './icons.ts';
 import { linkHtml } from './link.ts';
 import { opening } from './opening.ts';
-import { num, top } from './parts.ts';
+import { hero, num, top } from './parts.ts';
 
 const seg = <T extends string>(act: string, current: T, options: Array<[T, string]>): string =>
   `<div class="chips seg">${options.map(([v, label]) => `<button class="chip${v === current ? ' on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${v === current}">${esc(label)}</button>`).join('')}</div>`;
@@ -38,7 +38,7 @@ function gymHtml(): string {
 export function settingsHtml(build: string): string {
   const p = state.profile, s = state.settings, gate = jumpsGate(state, today());
   return `${top()}
-  <section class="hero small"><p class="kicker">Setări</p><h1><span>Tu</span> și aplicația</h1></section>
+  ${hero('Setări', 'Tu', 'și aplicația')}
   <section class="panel">
     <h2 class="ph-title">Profil</h2>
     <form class="two" data-form="body">
@@ -62,7 +62,6 @@ export function settingsHtml(build: string): string {
   <section class="panel">
     <h2 class="ph-title">Planul</h2>
     <div class="field"><span>Săriturile (coarda, genuflexiunile cu săritură)</span>${seg<Auto>('jumps', s.jumps, [['auto', 'Automat'], ['on', 'Mereu'], ['off', 'Niciodată']])}<small class="hint">${esc(s.jumps === 'auto' ? `Automat: sub ${LAND_MAX_KG} kg și cu genunchiul liniștit. ` : '')}${esc(gate.why)}</small></div>
-    <div class="field"><span>Alergarea de duminică, în primul bloc</span>${seg<'steps' | 'steady'>('run', s.run, [['steps', 'Pași de alergare și mers'], ['steady', '20 min continuu']])}</div>
     <label class="field"><span>Ținta la 1 km</span><select data-change="run-goal"><option value=""${s.runGoal === null ? ' selected' : ''}>Fără țintă: din teste</option>${GOALS.map((g) => `<option value="${g}"${s.runGoal === g ? ' selected' : ''}>${clock(g)} · ${speedText(g)}</option>`).join('')}</select><small class="hint">Din blocul 2, bucățile merg la viteza țintei, dar niciodată cu mai mult de 8% peste ultimul test. Fără țintă, cu 5% peste ultimul test. Viteza e cea de pus pe bandă.</small></label>
   </section>
   ${gymHtml()}
@@ -100,7 +99,6 @@ export const settingActs: Record<string, (d: DOMStringMap) => void> = {
   rate(d) { const v = Number(d['v']); if (Number.isFinite(v)) act(() => { state.settings.rate = v; }); },
   rest(d) { const v = Number(d['v']); if (Number.isFinite(v)) act(() => { state.settings.restSec = v; }); },
   jumps(d) { const v = d['v']; if (v === 'auto' || v === 'on' || v === 'off') act(() => { state.settings.jumps = v; }); },
-  run(d) { const v = d['v']; if (v === 'steps' || v === 'steady') act(() => { state.settings.run = v; }); },
   flag(d) {
     const k = d['k'];
     if (k === 'voice' || k === 'sounds' || k === 'throughMute' || k === 'noAxial') act(() => { state.settings[k] = !state.settings[k]; });

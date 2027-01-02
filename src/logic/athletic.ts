@@ -60,7 +60,7 @@ export function lowerDay(log: Entry[], day: DayKey): AthDay {
 }
 
 // ---- the running sessions
-export const COND_NAMES: Record<CondId, string> = { speed: 'Speed', anaerobic: 'Anaerobic Conditioning', aerobic: 'Aerobic Conditioning', row: 'Row 10,000 m', zone2: 'Zone 2 Run' };
+export const COND_NAMES: Record<CondId, string> = { speed: 'Speed', anaerobic: 'Anaerobic Conditioning', aerobic: 'Aerobic Conditioning', row: 'Row 10,000 m', zone2: 'Alergare (Zona 2)' };
 export const PART_NAMES: Record<PartId, string> = {
   accel: 'Accelerații 20 m', maxv: 'Viteză maximă 5 × 50 m', cones: 'Conuri: schimbări de direcție', cycle100: '100 m pe ciclu de 30 s',
   pyramid: 'Piramida 30-60-90', prog400: '400 m progresiv', km4: '4 × 1 km constant', thirty: '30/30 × 8', row10k: 'Ramat 10.000 m', z2run: 'Zona 2, 40 min',

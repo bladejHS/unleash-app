@@ -146,6 +146,9 @@ test('every pace also comes as the speed to set on the treadmill, and the timer 
   assert.ok(phases.filter((p) => p.tag === 'work').every((p) => p.sub.includes('10,2 km/h')));
   assert.equal(phases.filter((p) => p.pre === 'Crește viteza la 10,2').length, 8, 'before the first piece and in every walk between');
   assert.ok(phases.some((p) => p.tag === 'run' && p.sub.includes('7 km/h')));
+  // no jog any more, so no run/walk steps in the warm-up: ten minutes of running in one piece
+  const warm = phases.filter((p) => (p.tag === 'run' || p.tag === 'walk') && p.sub.startsWith('Încălzirea'));
+  assert.deepEqual(warm.map((p) => [p.tag, p.sec]), [['run', 600]]);
   const trial = planFor(s, addDays(MON, 62)).blocks[0];
   assert.ok(trial && trial.kind === 'pace');
   assert.match(sessionFor(s, addDays(MON, 62), trial).phases.find((p) => p.tag === 'trial')?.sub ?? '', /ținta 10 km\/h/);

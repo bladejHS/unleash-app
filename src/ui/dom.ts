@@ -1,5 +1,6 @@
-/* The hands of the interface: escaping, changing only what changed, letting rows glide to their new place, the haptic
-   tick, sheets that follow the finger. Everything stands still under "reduce motion". */
+/* The hands of the interface: escaping, changing only what changed, letting rows glide to their new place, parts that
+   come in like a combination, the haptic tick, sheets that follow the finger. Nothing zooms; everything stands still
+   under "reduce motion". */
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const EASE = 'cubic-bezier(.2, .9, .25, 1)';
@@ -102,16 +103,31 @@ export function glide(root: HTMLElement, change: () => void): void {
 }
 
 /** Makes each `.fit` line as wide as its column, like the wood type of a fight poster; a short word stops at about a
-    third of the column, so it does not take the whole screen. offsetWidth, not the box on screen: the entrance scales the
-    lines while they are measured. */
+    third of the column, so it does not take the whole screen. offsetWidth, not the box on screen: the lines lean and
+    slide in while they are measured, and the lean takes a little room at both ends. */
 export function fitLines(root: ParentNode): void {
   const lines = [...root.querySelectorAll<HTMLElement>('.fit')];
   for (const x of lines) x.style.fontSize = '100px';
   const sizes = lines.map((x) => {
     const room = x.parentElement?.clientWidth ?? 0, wide = x.offsetWidth, cap = Math.min(150, Math.max(96, room * 0.345));
-    return room > 0 && wide > 0 ? Math.min(cap, Math.floor((1000 * room * 0.985) / wide) / 10) : 0;
+    return room > 0 && wide > 0 ? Math.min(cap, Math.floor((1000 * room * 0.955) / wide) / 10) : 0;
   });
   lines.forEach((x, i) => { const size = sizes[i] ?? 0; if (size > 0) x.style.fontSize = `${size}px`; else x.style.removeProperty('font-size'); });
+}
+
+/** Brings what is on the screen in from one side, one part after another, the way a combination lands: each part leans
+ *  into the move and straightens. `side` 1 comes from the right. The end is the part's own look, whatever it is. */
+export function strike(nodes: Iterable<Element>, side: 1 | -1, gap = 42): void {
+  if (still()) return;
+  let i = 0;
+  for (const x of nodes) {
+    if (!(x instanceof HTMLElement) || x.classList.contains('top')) continue;
+    const box = x.getBoundingClientRect();
+    if (box.top > innerHeight) break;
+    if (box.bottom < 0 || box.height === 0) continue;
+    x.animate([{ opacity: 0, transform: `translateX(${side * 38}px) skewX(${-side * 5}deg)`, offset: 0 }], { duration: 480, delay: Math.min(i, 8) * gap, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'backwards' });
+    i++;
+  }
 }
 
 /** Opens or closes a <details> at the pace of the eye instead of at once. */

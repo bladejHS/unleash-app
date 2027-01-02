@@ -3,8 +3,8 @@ import { refresh } from './logic/bookstore.ts';
 import { blockOf } from './logic/plan.ts';
 import { sessionFor } from './logic/session.ts';
 import { isKey } from './logic/time.ts';
-import { render, setPainter, state, today, toast as say } from './ui/core.ts';
-import { el, esc, fitLines, fold, glide, haptic, patch, still } from './ui/dom.ts';
+import { render, setPainter, state, today, toast as say, ui } from './ui/core.ts';
+import { el, esc, fitLines, fold, glide, haptic, patch, still, strike } from './ui/dom.ts';
 import { athActs } from './ui/athletic.ts';
 import { fightActs, fightHtml } from './ui/fight.ts';
 import { ICON } from './ui/icons.ts';
@@ -17,6 +17,7 @@ import { progressActs, progressForms, progressHtml } from './ui/progresspage.ts'
 import { importBackup, settingActs, settingChanges, settingForms, settingsHtml } from './ui/settings.ts';
 import { closeSheet, isOpen, paintSheet } from './ui/sheet.ts';
 import { isStart, startActs, startForms, startHtml } from './ui/start.ts';
+import { subActs } from './ui/subs.ts';
 import { todayActs, todayChanges, todayHtml, walkActs, walkSheet } from './ui/today.ts';
 import { hydrationActs } from './ui/hydration.ts';
 import { weekActs, weekHtml } from './ui/week.ts';
@@ -42,18 +43,22 @@ function paint(): void {
   const name = route(), main = app.querySelector<HTMLElement>('main:not(.leave)'), first = !shown, was = shown;
   shown = name;
   const html = name === 'start' ? startHtml() : PAGES[name]?.html() ?? '';
-  if (main && was === name) glide(main, () => patch(main, html));
+  // a part swapped whole (a tab of the page) comes in on its own: its rows do not glide from the part before
+  if (main && was === name) { if (ui.cut) patch(main, html); else glide(main, () => patch(main, html)); }
   else {
-    const next = document.createElement('main');
-    next.className = first ? '' : `arrive ${ORDER.indexOf(name) >= ORDER.indexOf(was) ? 'in' : 'out'}`;
+    const next = document.createElement('main'), side = ORDER.indexOf(name) >= ORDER.indexOf(was) ? 1 : -1;
     next.tabIndex = -1; next.innerHTML = html;
-    if (main) { main.className = 'leave'; main.style.top = `${-scrollY}px`; window.setTimeout(() => main.remove(), still() ? 0 : 180); }
-    app.append(next); scrollTo(0, 0);
+    if (main) {
+      main.className = 'leave'; main.style.top = `${-app.scrollTop}px`; main.style.setProperty('--to', `${-side * 22}px`);
+      window.setTimeout(() => main.remove(), still() ? 0 : 200);
+    }
+    app.append(next); app.scrollTop = 0;
     document.body.dataset['page'] = name;
     const title = PAGES[name]?.title;
     document.title = title && name !== 'azi' ? `${title} · UNLEASH` : 'UNLEASH';
-    if (!first) next.focus({ preventScroll: true });
+    if (!first) { fit(); strike(next.children, side); next.focus({ preventScroll: true }); }
   }
+  ui.cut = false;
   fit();
   bar();
   if (isOpen()) paintSheet();
@@ -90,7 +95,7 @@ function toast(text: string, undo: (() => void) | null): void {
 // ---- what a tap does
 type Act = (d: DOMStringMap) => void;
 const ACTS: Record<string, Act> = {
-  ...todayActs, ...walkActs, ...weekActs, ...fightActs, ...mindActs, ...progressActs, ...settingActs, ...startActs, ...playerActs, ...liftActs, ...linkActs, ...athActs, ...hydrationActs,
+  ...todayActs, ...walkActs, ...weekActs, ...fightActs, ...mindActs, ...progressActs, ...settingActs, ...startActs, ...playerActs, ...liftActs, ...linkActs, ...athActs, ...hydrationActs, ...subActs,
   close() { closeSheet(); bar(); },
   start(d) {
     const day = isKey(d['day']) ? d['day'] : today(), b = blockOf(state, day, d['id'] ?? '');
@@ -111,7 +116,7 @@ document.addEventListener('click', (ev) => {
   if (!node) {
     // the tab of the page already open leads back to its top
     const link = t.closest('a[href^="#/"]');
-    if (link && link.getAttribute('href') === `#/${shown}`) { ev.preventDefault(); scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' }); }
+    if (link && link.getAttribute('href') === `#/${shown}`) { ev.preventDefault(); app.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' }); }
     return;
   }
   if (node instanceof HTMLButtonElement && node.disabled) return;
@@ -132,9 +137,19 @@ document.addEventListener('change', (ev) => {
 });
 document.addEventListener('input', (ev) => { const x = ev.target; if (x instanceof HTMLInputElement || x instanceof HTMLTextAreaElement) INPUTS[x.dataset['input'] ?? '']?.(x.value); });
 document.addEventListener('submit', (ev) => { ev.preventDefault(); const form = ev.target; if (form instanceof HTMLFormElement) FORMS[form.dataset['form'] ?? '']?.(form); });
-// Safari ignores user-scalable=no; its pinch gesture has to be stopped by hand
-for (const name of ['gesturestart', 'gesturechange']) document.addEventListener(name, (ev) => ev.preventDefault(), { passive: false });
+// Safari ignores user-scalable=no; its pinch gesture has to be stopped by hand (the CSS also allows only panning)
+for (const name of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(name, (ev) => ev.preventDefault(), { passive: false });
 document.addEventListener('touchmove', (ev) => { if (ev.touches.length > 1) ev.preventDefault(); }, { passive: false });
+
+// While the keyboard is up the bar steps aside instead of floating over the fields; iOS can leave the page pushed up
+// after the keyboard, with the bar and everything fixed out of place, so the page is put back once it closes.
+const typed = (x: EventTarget | null): boolean => (x instanceof HTMLInputElement && !['checkbox', 'radio', 'file', 'button', 'submit'].includes(x.type)) || x instanceof HTMLTextAreaElement || x instanceof HTMLSelectElement;
+document.addEventListener('focusin', (ev) => { if (typed(ev.target)) document.body.classList.add('typing'); });
+document.addEventListener('focusout', (ev) => {
+  if (!typed(ev.target)) return;
+  document.body.classList.remove('typing');
+  window.setTimeout(() => { if (!typed(document.activeElement) && (scrollX || scrollY)) scrollTo(0, 0); }, 80);
+});
 
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape' && isOpen()) { closeSheet(); bar(); }
@@ -145,7 +160,8 @@ document.addEventListener('keydown', (ev) => {
 let day = today();
 window.setInterval(() => { if (today() !== day) { day = today(); render(); } }, 20000);
 addEventListener('hashchange', () => { haptic(); if (isOpen()) closeSheet(); render(); });
-addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 24), { passive: true });
+// the page scrolls inside its own box: the window never does, so nothing fixed to it (the bar) can move with it
+app.addEventListener('scroll', () => document.body.classList.toggle('scrolled', app.scrollTop > 24), { passive: true });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && today() !== day) { day = today(); render(); } });
 
 /** The marks live only here: the browser is asked not to clear them when space runs low. */

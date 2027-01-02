@@ -1,5 +1,5 @@
-/* Pieces more than one page shows: the top of a page, a block of the plan, the combination of the week, the questions
-   of the day, the daily routine. */
+/* Pieces more than one page shows: the top of a page, the head of a page, a block of the plan and the head of its
+   session, the combination of the week, the questions of the day, the daily routine. */
 import { liftById } from '../data/lifts.ts';
 import { savedPack } from '../logic/bookstore.ts';
 import { CAT_NAMES, comboById, usesLegs, weekCombo, type Combo } from '../logic/combos.ts';
@@ -16,6 +16,10 @@ import { ICON, MARK } from './icons.ts';
 import { strikes } from './player.ts';
 
 export const top = (): string => `<header class="top"><a class="brand" href="#/azi">${MARK}<b>Unleash</b></a><a class="round" href="#/setari" aria-label="Setări">${ICON.gear}</a></header>`;
+
+/** The head of a page, behind the wire of the cage: the first word is the headliner, the rest the line under it. */
+export const hero = (kicker: string, head: string, rest: string, lead = ''): string =>
+  `<section class="hero"><p class="kicker">${esc(kicker)}</p><h1><span>${esc(head)}</span> ${esc(rest)}</h1>${lead ? `<p class="lead">${esc(lead)}</p>` : ''}</section>`;
 
 /** A title as the lines of a poster: "Combat & Speed" → "Combat", "& Speed"; "Upper Body 1" → "Upper", "Body 1". */
 export function posterLines(title: string): string[] {
@@ -75,13 +79,23 @@ export const entryOf = (day: DayKey, block: string): Entry | undefined => {
   return found;
 };
 
+/** A block of the day: why it is what it is stays folded under it, to be opened when wanted. */
 export function blockRow(b: Block, i: number, day: DayKey, next: boolean): string {
   const e = entryOf(day, b.id);
+  const more = b.kind === 'lift' ? `<button class="link" data-act="lift-day" data-id="${b.id}" data-day="${day}">${savedPack() ? 'Exercițiile zilei' : 'Deschide cartea'}</button>`
+    : b.kind === 'ath' ? `<button class="link" data-act="ath-day" data-v="${b.day}" data-id="${b.id}" data-day="${day}">Exercițiile zilei</button>`
+      : b.kind === 'cond' ? `<button class="link" data-act="ath-cond" data-v="${b.cond}" data-id="${b.id}" data-day="${day}">Ce conține</button>` : '';
   return `<li class="block${e ? ' done' : ''}${next ? ' next' : ''}" data-key="${b.id}">
     <span class="idx" aria-hidden="true">${e ? ICON.check : String(i + 1).padStart(2, '0')}</span>
-    <div class="bl-text"><b>${esc(b.title)}</b><small>${esc(b.dose)}${b.kind === 'lift' || b.kind === 'ath' || b.dose === `${b.min} min` ? '' : ` · ${b.min} min`}</small>${e ? `<small class="got">${esc(summary(e))}</small>` : ''}${b.swap ? `<small class="swap">${esc(b.swap)}</small>` : ''}${b.kind === 'lift' ? `<button class="link" data-act="lift-day" data-id="${b.id}" data-day="${day}">${savedPack() ? 'Exercițiile zilei' : 'Deschide cartea'}</button>` : ''}${b.kind === 'ath' ? `<button class="link" data-act="ath-day" data-v="${b.day}" data-id="${b.id}" data-day="${day}">Exercițiile zilei</button>` : ''}${b.kind === 'cond' ? `<button class="link" data-act="ath-cond" data-v="${b.cond}" data-id="${b.id}" data-day="${day}">Ce conține</button>` : ''}</div>
+    <div class="bl-text"><b>${esc(b.title)}</b><small>${esc(b.dose)}${b.kind === 'lift' || b.kind === 'ath' || b.dose === `${b.min} min` ? '' : ` · ${b.min} min`}</small>${e ? `<small class="got">${esc(summary(e))}</small>` : ''}${more || b.swap ? `<div class="bl-more">${more}${b.swap ? `<details class="why"><summary>De ce</summary><p>${esc(b.swap)}</p></details>` : ''}</div>` : ''}</div>
     <button class="play${e ? ' again' : ''}" data-act="start" data-id="${b.id}" data-day="${day}" aria-label="${e ? 'Încă o dată' : 'Pornește'}: ${esc(b.title)}">${ICON.play}</button>
   </li>`;
+}
+
+/** The head of a session of the day: its number, how much it holds, and for the second, when. */
+export function sessionHead(n: 0 | 1 | 2, list: readonly Block[]): string {
+  const min = list.reduce((t, b) => t + b.min, 0), what = `${many(list.length, 'bloc', 'blocuri')} · ${min} min`;
+  return `<h2 class="session-h">${n === 0 ? '<span>Antrenamentul</span>' : `<span>Sesiunea</span><b>${n}</b>`}<small>${n === 2 ? `La 4–6 ore după prima · ${what}` : what}</small></h2>`;
 }
 
 export const weekOf = (day: DayKey): Combo | undefined => weekCombo(weekIndex(state.learnStart, day), state.profile.rules);

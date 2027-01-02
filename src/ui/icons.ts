@@ -42,5 +42,8 @@ export const ICON = {
   back: svg('<path d="M9.5 6.5 4 12l5.5 5.5M4.5 12H20"/>'),
 };
 
+const CLAW_PATHS = 'M7.81 26.56Q9.25 14.62 17.12 4.69Q14.12 16.25 7.81 26.56ZM13.62 27.69Q14.94 15.62 22.56 5.5Q20 17.12 13.62 27.69ZM19.62 26.06Q20.5 17.5 26.31 9.94Q24.88 18.5 19.62 26.06Z';
 /** Three claw slashes, the mark of the app. */
-export const MARK = svg('<path class="claw" d="M7.81 26.56Q9.25 14.62 17.12 4.69Q14.12 16.25 7.81 26.56ZM13.62 27.69Q14.94 15.62 22.56 5.5Q20 17.12 13.62 27.69ZM19.62 26.06Q20.5 17.5 26.31 9.94Q24.88 18.5 19.62 26.06Z"/>', '0 0 32 32');
+export const MARK = svg(`<path class="claw" d="${CLAW_PATHS}"/>`, '0 0 32 32');
+/** The same slashes torn through the card of the day. */
+export const RIP = `<svg class="rip" viewBox="0 0 32 32" aria-hidden="true"><path d="${CLAW_PATHS}"/></svg>`;

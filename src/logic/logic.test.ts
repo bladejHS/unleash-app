@@ -64,15 +64,24 @@ test('the week follows the book, with the swaps said', () => {
   const heavy = base((s) => { s.profile.weightKg = 130; });
   const thu = planFor(heavy, addDays(MON, 3));
   assert.equal(thu.blocks.length, 4);
-  assert.equal(thu.blocks[3]?.id, 'thu-row');
-  const rope = thu.blocks[0];
+  // Thursday: the rowing alone in the first session, the fight in the second
+  assert.equal(thu.blocks[0]?.id, 'thu-row');
+  assert.deepEqual(thu.blocks.map((b) => b.second === true), [false, true, true, true]);
+  const rope = thu.blocks[1];
   assert.ok(rope && rope.kind === 'rounds');
   assert.equal(rope.mode, 'feet');
   assert.ok(rope.swap);
-  assert.equal(planFor(base(), addDays(MON, 3)).blocks[0]?.title, 'Jump Rope');
+  assert.equal(planFor(base(), addDays(MON, 3)).blocks[1]?.title, 'Jump Rope');
+  // no jog on Sunday: only the legs until the kilometre of the blocks
   const sun = planFor(heavy, addDays(MON, 6));
-  assert.equal(sun.blocks[0]?.title, 'Run / Walk');
-  assert.equal(sun.blocks[1]?.title, 'Lower Body 1');
+  assert.deepEqual(sun.blocks.map((b) => b.title), ['Lower Body 1']);
+  // Tuesday and Friday run in zone 2 as the second session; Monday's speed is one too
+  for (const [i, id] of [[0, 'mon-speed'], [1, 'tue-z2'], [4, 'fri-z2']] satisfies Array<[number, string]>) {
+    const b = planFor(heavy, addDays(MON, i)).blocks.find((x) => x.id === id);
+    assert.ok(b && b.second === true, id);
+    assert.ok(planFor(heavy, addDays(MON, i)).blocks.filter((x) => x.id !== id).every((x) => !x.second), id);
+  }
+  assert.equal(planFor(heavy, addDays(MON, 1)).blocks.find((x) => x.id === 'tue-z2')?.title, 'Alergare (Zona 2)');
   assert.equal(planFor(heavy, addDays(MON, 1)).blocks[1]?.kind, 'ath');
   assert.equal(planFor(heavy, addDays(MON, 4)).blocks[1]?.title, 'Upper Body 2');
   assert.deepEqual([0, 2, 5].map((i) => planFor(heavy, addDays(MON, i)).blocks.at(-1)?.kind), ['cond', 'cond', 'cond']);
@@ -152,7 +161,7 @@ test('the week of the log: done days, streak, rounds, the daily routine', () => 
   assert.equal(streak(s, MON), 2);
   all(MON);
   assert.equal(streak(s, MON), 3);
-  assert.equal(fightRounds(s.log), 55);
+  assert.equal(fightRounds(s.log), 50);
   s.habit.start = addDays(MON, -3);
   s.days[addDays(MON, -2)] = { reps: 50 }; s.days[addDays(MON, -1)] = { reps: 60 }; s.days[MON] = { reps: 20 };
   const h = habitState(s, MON);
