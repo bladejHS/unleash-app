@@ -121,7 +121,7 @@ export const ATH_PLANS: Record<AthDay, AthDayPlan> = {
     rows: [
       { pair: '1a', id: 'db_press', sets: 3, reps: [6, 8], rest: PAIR_REST, rpe: HEAVY },
       { pair: '1b', id: 'chest_row', sets: 3, reps: [6, 8], rest: [120, 180], rpe: HEAVY },
-      { pair: '2a', id: 'cable_fly', sets: 3, reps: [10, 10], rest: PAIR_REST, rpe: ACC },
+      { pair: '2a', id: 'pec_deck', sets: 3, reps: [10, 10], rest: PAIR_REST, rpe: ACC },
       { pair: '2b', id: 'sa_pulldown', sets: 3, reps: [8, 8], side: true, rest: [60, 120], rpe: ACC },
       { pair: '3a', id: 'db_lateral', sets: 3, reps: [10, 12], rest: PAIR_REST, rpe: ACC },
       { pair: '3b', id: 'woodchopper', sets: 3, reps: [8, 8], side: true, rest: [60, 120], rpe: HEAVY },
