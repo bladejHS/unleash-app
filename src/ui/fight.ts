@@ -10,6 +10,7 @@ import type { Rules } from '../logic/types.ts';
 import { wake, speak } from './audio.ts';
 import { render, state, today, ui } from './core.ts';
 import { esc, haptic } from './dom.ts';
+import { comboFigure } from './figure.ts';
 import { ICON } from './icons.ts';
 import { comboCard, hero, top, weekOf } from './parts.ts';
 import { play, strikes } from './player.ts';
@@ -94,7 +95,7 @@ export function comboSheet(id: string): void {
     if (!c) return '';
     const level = comboLevel(state.log), kicks = !kneeSore(state.log, today()), rules = state.profile.rules;
     return `<div class="title"><div><p class="kicker">${esc(CAT_NAMES[c.cat])} · nivelul ${c.level}${c.top ? ` · locul ${c.top.n} la 2 m` : ''}</p><h2>${esc(c.name)}</h2></div></div>
-      ${strikes(c.seq)}
+      ${comboFigure(c.seq)}${strikes(c.seq)}
       <p class="lead">${esc(c.note)}</p>
       ${c.ref ? source(c.ref) : ''}
       ${!allowed(c, rules) ? `<p class="hint warn">Nu e permisă la ${esc(RULE_NAMES[rules])}: apelul n-o dă. O poți exersa de aici.</p>` : c.level > level ? `<p class="hint">Intră în apel la nivelul ${c.level}, după ${LEVEL_AT[c.level]} runde. O poți exersa de aici oricând.</p>` : ''}

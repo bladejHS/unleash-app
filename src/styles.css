@@ -549,25 +549,35 @@ a.panel:active { background: var(--panel-2); }
 .p-main { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: stretch; padding: 18px 0 10px; text-align: center; transition: opacity .2s; animation: phase .34s var(--ease) both; }
 @keyframes phase { from { opacity: 0; transform: translateX(26px); } }
 .p-main .kicker { color: var(--fg-2); }
-.p-main h1 { margin-top: 10px; font-size: clamp(38px, 11.5vw, 56px); font-weight: 900; line-height: .9; text-wrap: balance; transform: var(--lean); }
+.p-main h1 { margin-top: 10px; font-size: clamp(44px, 13.5vw, 70px); font-weight: 900; line-height: .9; text-wrap: balance; transform: var(--lean); }
 /* the clock leans too, like the clock of a fight on television */
-.p-clock { margin: 4px 0 0; font-size: min(54vw, 260px); font-weight: 800; line-height: .86; letter-spacing: -.01em; font-variant-numeric: tabular-nums; transform: skewX(-6deg); }
-.p-clock[data-len="5"] { font-size: min(43vw, 208px); }
-.p-clock[data-len="6"], .p-clock[data-len="7"] { font-size: min(32vw, 156px); }
+.p-clock { margin: 4px 0 0; font-size: min(30vw, 150px); font-weight: 800; line-height: .86; letter-spacing: -.01em; font-variant-numeric: tabular-nums; transform: skewX(-6deg); }
+.p-clock[data-len="5"] { font-size: min(25vw, 124px); }
+.p-clock[data-len="6"], .p-clock[data-len="7"] { font-size: min(19vw, 96px); }
 .t-work .p-clock { animation: hook .44s var(--ease) both; }
 @keyframes hook { from { opacity: 0; transform: translateX(-40px) skewX(-24deg); } 55% { opacity: 1; } to { transform: skewX(-6deg); } }
 .t-medit .p-clock, .t-breath .p-clock { font-size: clamp(60px, 18vw, 92px); font-weight: 600; color: var(--fg-2); }
 .p-cue { max-width: 30em; margin: 14px auto 0; color: var(--fg-2); font-size: 16.5px; line-height: 1.42; text-wrap: pretty; }
 .p-call { margin-top: 12px; animation: call .22s var(--ease); }
 @keyframes call { from { opacity: 0; transform: translateX(-18px); } }
-.p-call h2 { font-size: clamp(40px, 13vw, 64px); font-weight: 900; line-height: .9; color: var(--fg); transform: var(--lean); }
+.p-call h2 { font-size: clamp(50px, 16vw, 84px); font-weight: 900; line-height: .9; color: var(--fg); transform: var(--lean); }
 .p-call.react h2 { color: var(--blood-hi); }
 .final .p-call.react h2 { color: var(--fg); }
 .p-call > p { margin-top: 12px; color: var(--fg-2); font-size: 16px; line-height: 1.4; }
 .p-call .p-you { margin-top: 14px; font-size: 16px; font-weight: 700; font-stretch: 85%; color: var(--fg-2); }
 .p-call .strikes { justify-content: center; gap: 8px; margin-top: 12px; }
-.p-call .strikes li { min-height: 58px; padding: 0 18px 0 12px; font-size: clamp(22px, 7vw, 32px); }
-.p-call .strikes li i { width: 32px; height: 32px; font-size: 22px; }
+.p-call .strikes li { min-height: 68px; padding: 0 20px 0 12px; font-size: clamp(28px, 9vw, 42px); }
+.p-call .strikes li i { width: 38px; height: 38px; font-size: 26px; }
+/* the figure that shows the move; its far arm and leg paler, behind the body */
+.fig { display: block; width: min(44vw, 180px); height: auto; margin: 10px auto 0; overflow: visible; color: var(--fg, var(--ink)); }
+.fig polyline { fill: none; stroke: currentColor; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.fig .far { opacity: .6; }
+.fig circle { fill: currentColor; }
+.fig .floor { stroke: var(--blood); stroke-width: 3; }
+.fig .prop { stroke: currentColor; stroke-width: 3; opacity: .35; }
+.p-call .fig { width: min(40vw, 160px); margin-top: 4px; }
+.p-hr { display: flex; justify-content: center; align-items: baseline; gap: 8px; margin-top: 8px; color: var(--fg-2); font-size: 15px; font-weight: 700; letter-spacing: .04em; }
+.p-hr b { color: var(--fg); font-size: 26px; font-weight: 900; font-stretch: 72%; font-variant-numeric: tabular-nums; }
 .final .strikes li { background: rgba(0, 0, 0, .22); color: var(--on-blood); }
 .final .strikes li i { background: var(--on-blood); color: var(--blood); }
 .final .strikes .kick { background: none; box-shadow: inset 0 0 0 2px var(--on-blood); }

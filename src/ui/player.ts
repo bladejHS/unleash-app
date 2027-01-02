@@ -5,6 +5,7 @@
 import { barOf } from '../data/lifts.ts';
 import { checklistFor } from '../logic/book.ts';
 import { savedPack } from '../logic/bookstore.ts';
+import { comboFigure, moveFigure } from './figure.ts';
 import { comboById, FOOT_MOVES, gapAfter, isKick, isKnee, isPunch, NUMBERS, pickNext, poolFor, REACT_GAP, ROPE_MOVES, type Combo } from '../logic/combos.ts';
 import { exerciseById } from '../logic/exercises.ts';
 import { backoffKg, correctSet, e1rm, isRecord as liftRecord, lastDone, loadOf, ro, warmupSets, type SetLog, type Suggestion } from '../logic/lifting.ts';
@@ -361,6 +362,7 @@ function liftBody(r: Run, p: Phase): string {
 function bodyHtml(r: Run, p: Phase): string {
   const t = elapsed(r), sec = lengthOf(p), left = Math.max(0, sec - t), face = faceHtml(clock(sec > 0 ? Math.ceil(left - 0.05) : t));
   const cue = p.cue ? `<p class="p-cue">${esc(p.cue)}</p>` : '';
+  const hr = p.hr ? `<p class="p-hr"><span>Puls</span><b>${p.hr[0]}–${p.hr[1]}</b><span>bpm</span></p>` : '';
   switch (p.tag) {
     case 'lift': return liftBody(r, p);
     case 'set': {
@@ -414,17 +416,17 @@ function bodyHtml(r: Run, p: Phase): string {
       return `<p class="kicker">${esc(p.title)} · ${esc(p.sub)}</p><div class="p-breath"><i id="pball"></i><b id="pword">Inspiră pe nas</b><span id="pcount">4</span></div>${face}`;
     case 'work': {
       const c = r.call;
-      const said = c ? `<div class="p-call${c.react ? ' react' : ''}" data-key="${esc(c.key)}">${c.big ? `<h2>${esc(c.big)}</h2>` : ''}${c.react ? '<p class="p-you">Tu:</p>' : ''}${c.seq.length ? strikes(c.seq) : ''}${c.note && !c.react ? `<p>${esc(c.note)}</p>` : ''}</div>` : cue;
+      const said = c ? `<div class="p-call${c.react ? ' react' : ''}" data-key="${esc(c.key)}">${c.big ? `<h2>${esc(c.big)}</h2>` : ''}${c.react ? '<p class="p-you">Tu:</p>' : ''}${c.seq.length ? comboFigure(c.seq) + strikes(c.seq) : ''}${c.note && !c.react ? `<p>${esc(c.note)}</p>` : ''}</div>` : cue;
       const end = r.s.kind === 'pace' ? 'Ultima bucată: același ritm până la capăt.' : r.s.kind === 'cond' ? 'Ultima bucată: tot ce a mai rămas, cu tehnica curată.' : 'Ultima rundă. Când vrei să încetinești, mai ții 30 de secunde.';
       const vision = p.last ? `<p class="p-vision">${esc(state.vision.trim() || end)}</p>` : '';
-      return `<p class="kicker">${esc(p.title)} · ${esc(p.sub)}</p>${face}${said}${vision}`;
+      return `<p class="kicker">${esc(p.title)} · ${esc(p.sub)}</p>${face}${hr}${said}${vision}`;
     }
     case 'move': {
       const half = p.sides && t >= sec / 2;
-      return `<p class="kicker">${esc(p.sub)}</p><h1>${esc(p.title)}</h1>${face}${p.sides ? `<p class="p-side">${half ? 'Partea a doua' : 'Prima parte'}</p>` : ''}${cue}`;
+      return `<p class="kicker">${esc(p.sub)}</p><h1>${esc(p.title)}</h1>${moveFigure(p.title)}${face}${hr}${p.sides ? `<p class="p-side">${half ? 'Partea a doua' : 'Prima parte'}</p>` : ''}${cue}`;
     }
     default:
-      return `<p class="kicker">${esc(p.sub)}</p><h1>${esc(p.title)}</h1>${face}${cue}${r.flash && p.tag === 'rest' ? `<p class="p-flash">${esc(r.flash)}</p>` : ''}`;
+      return `<p class="kicker">${esc(p.sub)}</p><h1>${esc(p.title)}</h1>${face}${hr}${cue}${r.flash && p.tag === 'rest' ? `<p class="p-flash">${esc(r.flash)}</p>` : ''}`;
   }
 }
 

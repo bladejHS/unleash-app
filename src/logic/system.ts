@@ -8,7 +8,7 @@
    running to the bike. No landings and no jumps at this weight. Pure. */
 import { liftById } from '../data/lifts.ts';
 import { GYM_PLANS, gymIndex, SYS_PROGRAM, type Four, type GymDay, type GymRow } from '../data/system.ts';
-import { cardioDose, cardioMin, cardioName, type CardioSpec } from './cardio.ts';
+import { cardioDose, cardioMin, cardioName, cardioRange, pulseOf, type CardioSpec } from './cardio.ts';
 import type { Focus } from './combos.ts';
 import { kneeLight, kneeQuiet, type KneeLight } from './knee.ts';
 import { ro, suggestHeld, suggestNext, suggestTop, type SetLog, type Suggestion } from './lifting.ts';
@@ -217,7 +217,15 @@ const TITLES = {
 };
 
 /** The day of the system. */
+/** The day of the plan, with the pulse to stay in written on every conditioning session. */
 export function systemPlan(s: State, day: DayKey): PlanDay {
+  const d = dayOf(s, day), h = { z2: s.settings.z2Hr, max: s.settings.hrMax }, p = pulseOf(h);
+  return {
+    ...d,
+    blocks: d.blocks.map((b) => (b.kind === 'cardio' && b.spec ? { ...b, dose: `${b.dose} · puls ${cardioRange(b.spec, h)}` } : b.kind === 'run' ? { ...b, dose: `${b.dose} · puls ${p.z2 - 12}–${p.z2} bpm` } : b)),
+  };
+}
+function dayOf(s: State, day: DayKey): PlanDay {
   const w = sysWeek(s, day), e = w.emphasis, i = w.i, idx = weekday(day), light = kneeLight(s.log, day);
   const label = `Blocul ${w.n}, ${EMPHASIS_NAMES[e]} · săptămâna ${w.week}: ${weekName(w)}`;
   const technique = (prefix: string, bag: number): Block[] => [

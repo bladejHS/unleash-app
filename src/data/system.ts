@@ -27,6 +27,10 @@ export const SYSTEM_LIFTS: Lift[] = [
     cues: ['O gantera grea în fiecare mână, umerii jos și înapoi, pieptul sus.', 'Pași scurți și fermi, corpul drept, fără să se legene.', 'Lași ganterele jos controlat, la capătul distanței.'] }),
   ex({ id: 'db_floor_press', name: 'Dumbbell Floor Press', pattern: 'hPush', tier: 'secondary', equipment: ['db'], targets: { chest: 1, triceps: 0.5 }, step: 2, techniques: [],
     cues: ['Pe spate pe sol, genunchii îndoiți, ganterele deasupra pieptului.', 'Cobori până ating ușor solul cu tricepșii, o clipă de pauză, fără să lași brațele să cadă.', 'Împingi exploziv. Cotul se oprește la sol, iar umerii rămân protejați.'] }),
+  ex({ id: 'hammer_press', name: 'Hammer Chest Press Machine', pattern: 'hPush', tier: 'secondary', equipment: ['machine'], targets: { chest: 1, triceps: 0.5 }, step: 5, techniques: ['myo', 'drop', 'lengthened'],
+    cues: ['Scaunul reglat cu mânerele la nivelul pieptului de jos; spătarul lipit, omoplații strânși și coborâți.', 'Împingi cu fiecare braț pe brațul lui de pârghie: mânerele merg ușor în jos și spre interior, fără să blochezi coatele.', 'Revii încet până simți întinderea pieptului, coatele la aproximativ 45°.'] }),
+  ex({ id: 'decline_press', name: 'Decline Chest Press Machine', pattern: 'hPush', tier: 'secondary', equipment: ['machine'], targets: { chest: 1, triceps: 0.5 }, step: 5, techniques: ['myo', 'drop', 'lengthened', 'forced'],
+    cues: ['Mânerele la nivelul pieptului de jos sau puțin sub el; spătarul lipit, pieptul sus.', 'Împingi în jos și înainte, pe linia pieptului de jos, fără să ridici umerii de pe spătar.', 'Revii controlat până la întinderea pieptului; ultima serie din săptămâna a patra merge până la cedare.'] }),
   ex({ id: 'db_step_up', name: 'Dumbbell Step-Up', pattern: 'squat', tier: 'secondary', equipment: ['db', 'bench'], targets: { quads: 1, glutes: 0.75 }, step: 2, kneeHeavy: true, techniques: [],
     cues: ['O treaptă la înălțimea genunchiului sau mai jos, o gantera în fiecare mână.', 'Urci împingând prin toată talpa piciorului de sus, fără elan din cel de jos.', 'Cobori controlat pe același picior. Repetările pe fiecare picior.'] }),
   ex({ id: 'mb_chop', name: 'Med Ball Chop + Lateral Slam', pattern: 'core', tier: 'isolation', equipment: ['bodyweight'], targets: { abs: 1 }, step: 1, techniques: [],
@@ -96,7 +100,7 @@ export const GYM_PLANS: Record<GymDay, GymPlan> = {
       { pair: 'Pb', id: 'punch_throw', sets: four(3), reps: range4(6, 6), rest: [60, 90], rir: null, note: 'O minge de 2–4 kg. Alternezi părțile: 3 pe fiecare.' },
       { pair: '1a', id: 'ohp', sets: four(3), reps: range4(4, 6), rest: [60, 90], rir: [3, 2, 2, 1], top: true, note: 'În picioare, fesierii strânși.' },
       { pair: '1b', id: 'assisted_pull', sets: four(3), reps: range4(4, 8), rest: [90, 120], rir: [3, 2, 2, 1] },
-      { pair: '2a', id: 'db_bench', alt: 'db_floor_press', sets: four(3), reps: range4(6, 10), rest: [60, 60], rir: [3, 2, 2, 1] },
+      { pair: '2a', id: 'hammer_press', sets: four(3), reps: range4(6, 10), rest: [60, 60], rir: [3, 2, 2, 1] },
       { pair: '2b', id: 'chest_row', alt: 'db_row', sets: four(3), reps: range4(6, 10), rest: [60, 60], rir: [3, 2, 2, 1] },
       { pair: '3a', id: 'oh_cable_ext', sets: four(3), reps: range4(10, 15), rest: [30, 45], rir: [2, 2, 1, 1] },
       { pair: '3b', id: 'face_pull', sets: four(3), reps: range4(12, 15), rest: [45, 60], rir: [2, 2, 2, 2] },
@@ -119,7 +123,7 @@ export const GYM_PLANS: Record<GymDay, GymPlan> = {
   upperB: {
     id: 'upperB', title: 'Upper B', muscles: 'piept, spate, umeri, brațe', min: 60, lower: false,
     rows: [
-      { pair: '1a', id: 'machine_press', sets: four(3), reps: range4(8, 12), rest: [60, 60], rir: [2, 2, 1, 0.5], fail: true },
+      { pair: '1a', id: 'decline_press', sets: four(3), reps: range4(8, 12), rest: [60, 60], rir: [2, 2, 1, 0.5], fail: true },
       { pair: '1b', id: 'pulldown', sets: four(3), reps: range4(8, 12), rest: [60, 60], rir: [2, 2, 1, 1], note: 'Priză neutră.' },
       { pair: '2a', id: 'db_incline', sets: four(3), reps: range4(8, 12), rest: [60, 60], rir: [2, 2, 1, 1] },
       { pair: '2b', id: 'cable_row', sets: four(3), reps: range4(10, 12), rest: [60, 60], rir: [2, 2, 1, 1] },

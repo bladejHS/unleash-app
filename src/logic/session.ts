@@ -3,7 +3,7 @@
 import { athDay, athHalfMin, athWarm, condPhases } from './athletic.ts';
 import { ATH_PLANS, type AthDay } from '../data/athletic.ts';
 import { GYM_PLANS, LOWER_WARM, UPPER_WARM, type GymDay } from '../data/system.ts';
-import { cardioPhases, sprintPhases, type CardioSpec } from './cardio.ts';
+import { cardioPhases, pulseOf, sprintPhases, type CardioSpec } from './cardio.ts';
 import { comboById, levelFor, reactCues, roundThemes, THEMES, themeFor, weekCombo, type CallOpts, type ThemeId } from './combos.ts';
 import { workoutById, type WorkoutId } from './exercises.ts';
 import { kneeLight } from './knee.ts';
@@ -58,6 +58,8 @@ export interface Phase {
   splits?: Array<{ at: number; say: string }>;
   /** A stopwatch that starts by itself and stops at a tap: the piece's name and metres (0 for the cones). */
   lap?: { name: string; m: number };
+  /** The pulse to stay in, low and high, in beats per minute. */
+  hr?: [number, number];
 }
 
 export interface Session {
@@ -207,7 +209,7 @@ export function gymSession(s: State, day: DayKey, key: string, id: GymDay, lead:
   const p = GYM_PLANS[id], d = gymDay(s, day, id), light = kneeLight(s.log, day);
   const warm = (p.lower ? LOWER_WARM : UPPER_WARM).map((w, i, all): Phase => ({ tag: 'move', sec: w.sec, title: w.name, sub: `Încălzirea · ${i + 1} din ${all.length}`, cue: w.cue, say: w.name, lang: 'en' }));
   const knee = p.lower && light !== 'green' ? wallSits(light === 'red' ? 4 : 3) : [];
-  const phases = [ready(warm[0]?.title ?? '', 'Încălzirea, apoi exercițiile în perechi: 1a, apoi 1b, și tot așa.', 5), ...warm, ...knee, ...(lead > 0 ? sprintPhases(lead) : []), ...liftPhases(d)];
+  const phases = [ready(warm[0]?.title ?? '', 'Încălzirea, apoi exercițiile în perechi: 1a, apoi 1b, și tot așa.', 5), ...warm, ...knee, ...(lead > 0 ? sprintPhases(lead, { z2: s.settings.z2Hr, max: s.settings.hrMax }) : []), ...liftPhases(d)];
   return { key, kind: 'lift', title: p.title, opts: callOpts(s, day), pace: s.settings.pace, min, phases, lift: d, rpe: true, knee: p.lower };
 }
 
@@ -340,18 +342,19 @@ function showerPhases(cycles: number): Phase[] {
   return out;
 }
 /** The run/walk: five minutes of walking, the step's intervals up to the ceiling, five minutes of walking. */
-function runWalkPhases(rw: RunWalk, stage: number, z2: number | null): Phase[] {
-  const easy = z2 ? `pulsul sub ${z2}` : 'poți vorbi în propoziții întregi';
+function runWalkPhases(rw: RunWalk, stage: number, z2: number | null, max: number | null): Phase[] {
+  const p = pulseOf({ z2, max }), run: [number, number] = [p.z2 - 12, p.z2], walk: [number, number] = [Math.round(p.max * 0.55), Math.round(p.max * 0.68)];
+  const easy = `pulsul între ${run[0]} și ${run[1]}, poți vorbi în propoziții întregi`;
   const plan = `${runSplit(stage)}${rw.capped ? `, până la ${Math.round(rw.ran / 60)} minute de alergare; restul, mers` : ''}`;
   return [
     ready('Mers, apoi alergare cu mers', `Cinci minute de mers vioi, apoi ${plan}. Ritm ușor: ${easy}.`),
-    { tag: 'walk', sec: RUN_EDGE, title: 'Mers vioi', sub: 'Încălzirea · 5 min', cue: 'Mers vioi: pulsul urcă încet, gleznele și genunchii se încălzesc.', say: 'Mers', lang: 'ro' },
+    { tag: 'walk', sec: RUN_EDGE, title: 'Mers vioi', sub: 'Încălzirea · 5 min', cue: 'Mers vioi: pulsul urcă încet, gleznele și genunchii se încălzesc.', say: 'Mers', lang: 'ro', hr: walk },
     ...rw.segs.map((x, i): Phase => ({
       tag: x.kind, sec: x.sec, title: x.kind === 'run' ? 'Alergare' : 'Mers', sub: `${spoken(x.sec)} · ${i + 1} din ${rw.segs.length}`,
       cue: x.kind === 'run' ? `Ritm ușor: ${easy}. Pași scurți, aterizezi sub corp, nu în fața lui.` : 'Mers vioi, umerii relaxați, respirația revine.',
-      say: x.kind === 'run' ? 'Alergare' : 'Mers', lang: 'ro',
+      say: x.kind === 'run' ? 'Alergare' : 'Mers', lang: 'ro', hr: x.kind === 'run' ? run : walk,
     })),
-    { tag: 'walk', sec: RUN_EDGE, title: 'Mers', sub: 'Răcirea · 5 min', cue: 'Mers ușor, respirația revine.', say: 'Gata. Mers ușor', lang: 'ro' },
+    { tag: 'walk', sec: RUN_EDGE, title: 'Mers', sub: 'Răcirea · 5 min', cue: 'Mers ușor, respirația revine.', say: 'Gata. Mers ușor', lang: 'ro', hr: [Math.round(p.max * 0.5), Math.round(p.max * 0.6)] },
   ];
 }
 
@@ -387,7 +390,7 @@ export function sessionFor(s: State, day: DayKey, b: Block): Session {
     }
     case 'run': {
       const stage = runStageOf(s), rw = runWalk(stage, runCap(s.log, day), b.sec);
-      return { ...base, kind: 'run', stage, runSec: rw.ran, capped: rw.capped, phases: runWalkPhases(rw, stage, s.settings.z2Hr), rpe: true, knee: true };
+      return { ...base, kind: 'run', stage, runSec: rw.ran, capped: rw.capped, phases: runWalkPhases(rw, stage, s.settings.z2Hr, s.settings.hrMax), rpe: true, knee: true };
     }
     case 'cond': return { ...base, kind: 'cond', phases: condPhases(b.cond, s.log, isDeload(s, day)), rpe: true, knee: true };
     case 'ath': return athleticSession(s, day, b.id, b.day, isDeload(s, day));

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { liftById } from '../data/lifts.ts';
-import { CARDIO_TOOLS, cardioMin, cardioName, cardioPhases } from './cardio.ts';
+import { GYM_PLANS } from '../data/system.ts';
+import { CARDIO_TOOLS, cardioMin, cardioName, cardioPhases, MAX_GUESS } from './cardio.ts';
 import { buildFeed } from './feed.ts';
 import { backoffKg, suggestTop, type Prescription } from './lifting.ts';
 import { planFor, type Block } from './plan.ts';
@@ -171,4 +172,24 @@ test('NUTRIX reads the system: the gym as a workout, the intervals by their name
   assert.doesNotMatch(`${z2?.id ?? ''} ${z2?.name ?? ''}`, /threshold|-thr\b|interval|tempo|walk|bike/i);
   const tue = feed.days[addDays(MON, 1)]?.sessions.find((x) => x.id === 'tue-run');
   assert.deepEqual([tue?.kind, tue?.name], ['run', 'Easy Jog']);
+});
+
+test('every piece of a conditioning session says the pulse to stay in, under the maximum', () => {
+  for (const h of [{ z2: null, max: null }, { z2: 140, max: 188 }]) {
+    for (const c of CARDIO_TOOLS) {
+      for (const p of cardioPhases(c, h)) {
+        if (p.tag === 'ready') continue;
+        assert.ok(p.hr, `${cardioName(c)}: ${p.title}`);
+        const [lo, hi] = p.hr;
+        assert.ok(lo < hi && hi <= (h.max ?? MAX_GUESS), `${cardioName(c)}: ${p.title} ${lo}–${hi}`);
+      }
+    }
+  }
+  assert.deepEqual(cardioPhases({ id: 'z2', machine: 'row', min: 30 }, { z2: 140, max: 188 }).find((p) => p.title === 'Zona 2')?.hr, [128, 140]);
+});
+
+test('the chest machines of Upper A and Upper B', () => {
+  const ids = (d: 'upperA' | 'upperB'): string[] => GYM_PLANS[d].rows.map((r) => r.id);
+  assert.ok(ids('upperA').includes('hammer_press') && !ids('upperA').includes('db_bench'));
+  assert.ok(ids('upperB').includes('decline_press') && !ids('upperB').includes('machine_press'));
 });
