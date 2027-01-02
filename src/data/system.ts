@@ -94,7 +94,7 @@ export const GYM_PLANS: Record<GymDay, GymPlan> = {
     ],
   },
   upperA: {
-    id: 'upperA', title: 'Upper A', muscles: 'umeri, spate, piept, brațe, gât', min: 55, lower: false,
+    id: 'upperA', title: 'Upper A', muscles: 'umeri, spate, piept, brațe, gât', min: 60, lower: false,
     rows: [
       { pair: 'Pa', id: 'mb_chest_pass', sets: four(3), reps: range4(5, 5), rest: [30, 45], rir: null, note: 'O minge de 2–4 kg. Setul se oprește când mingea încetinește.' },
       { pair: 'Pb', id: 'punch_throw', sets: four(3), reps: range4(6, 6), rest: [60, 90], rir: null, note: 'O minge de 2–4 kg. Alternezi părțile: 3 pe fiecare.' },
@@ -104,6 +104,7 @@ export const GYM_PLANS: Record<GymDay, GymPlan> = {
       { pair: '2b', id: 'chest_row', alt: 'db_row', sets: four(3), reps: range4(6, 10), rest: [60, 60], rir: [3, 2, 2, 1] },
       { pair: '3a', id: 'oh_cable_ext', sets: four(3), reps: range4(10, 15), rest: [30, 45], rir: [2, 2, 1, 1] },
       { pair: '3b', id: 'face_pull', sets: four(3), reps: range4(12, 15), rest: [45, 60], rir: [2, 2, 2, 2] },
+      { pair: '4a', id: 'pec_deck', sets: four(3), reps: range4(10, 15), rest: [45, 60], rir: [2, 2, 1, 1], note: 'Pauză de o secundă cu brațele apropiate, revenire lentă până la întinderea pieptului.' },
     ],
   },
   lowerB: {
